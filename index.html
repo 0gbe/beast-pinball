@@ -108,6 +108,20 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
 @media (max-height: 760px) { .board-head .hero-in { height: 124px; } }
 @media (max-height: 700px) { .board-head .hero-in { height: 112px; } .board-head h2 { font-size: 21px; } .pixcrew { gap: 10px; margin-bottom: 10px; } }
 @media (max-height: 600px) { .board-head .hero-in { height: 88px; } .pixcrew { margin-bottom: 6px; } }
+
+/* v1.10 Peekaboo Pause: the eyeball watches you from the pause panel */
+#peek { display: block; width: 120px; height: 120px; margin: -2px auto 4px; }
+@media (max-height: 600px) { #peek { width: 84px; height: 84px; margin-bottom: 0; } }
+/* v1.10 Polaroid Party: the photo of this game's Beast Party on the game-over panel */
+.snap { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 0 0 12px; }
+.snap.hidden { display: none; }
+.snap canvas { display: block; width: 96px; height: auto; transform: rotate(-4deg); border-radius: 3px; box-shadow: 0 0 12px rgba(255,31,142,.55), 0 5px 0 rgba(0,0,0,.6); }
+.snap-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+.snap-side b { font: 900 13px "Arial Black", Arial, sans-serif; letter-spacing: 1px; color: #ff3d8b; text-shadow: 0 0 8px rgba(255,61,139,.6); }
+.snap-side .snapbtn { padding: 8px 14px; font-size: 13px; border-color: #ff3d8b; background: linear-gradient(180deg, #2a1020, #12060d); box-shadow: inset 0 0 0 1px rgba(255,61,139,.4); }
+.snap-side span { font: 700 11px system-ui, Arial, sans-serif; color: #3dff9e; min-height: 13px; }
+@media (max-height: 700px) { .snap canvas { width: 72px; } .snap { margin-bottom: 8px; gap: 12px; } }
+@media (max-height: 600px) { .snap canvas { width: 54px; } .snap { margin-bottom: 6px; } .snap-side b { display: none; } }
 </style>
 </head>
 <body>
@@ -185,6 +199,8 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
     <h2>GAME OVER</h2>
     <p class="final" id="entry-score">0</p>
     <p class="rival hidden" id="entry-rival" aria-live="polite"></p>
+    <div class="snap hidden" id="snap"><canvas id="snap-cv" width="330" height="385" role="img" aria-label="Your Beast Party polaroid"></canvas>
+      <div class="snap-side"><b>PARTY PHOTO</b><button type="button" id="snap-save" class="snapbtn">SAVE PHOTO</button><span id="snap-note" aria-live="polite"></span></div></div>
     <p class="entry-daily hidden" id="entry-daily">Daily challenge complete! You'll go on today's board too.</p>
     <label for="entry-name">Enter your name for the high score list</label>
     <input id="entry-name" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" spellcheck="false">
@@ -193,7 +209,7 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
 </section>
 
 <section id="pause" class="overlay hidden">
-  <div class="panel"><h2>PAUSED</h2><div class="row"><button id="pause-resume" class="big">RESUME</button><button id="pause-quit">QUIT</button></div></div>
+  <div class="panel"><canvas id="peek" width="240" height="240" aria-hidden="true"></canvas><h2>PAUSED</h2><div class="row"><button id="pause-resume" class="big">RESUME</button><button id="pause-quit">QUIT</button></div></div>
 </section>
 
 <script src="js/config.js"></script>

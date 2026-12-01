@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.10 — 2026-12-01 (Peekaboo Pause, On-Beat Bumpers, Polaroid Party)
+Three of today's ideas, approved by Ogbe and released exactly as previewed. Physics, tables, scoring rules (apart from the small on-beat bonus), the v1.9 characters / Big Eye / outlanes, the v1.9.1 iPhone sound fix, the 19-second Void and the v1.6 sound mix are unchanged. No art credit to Ogbe anywhere; the title still says "by Ogbe".
+* Peekaboo Pause: the pause panel shows the eyeball. It follows your mouse or finger, looks around by itself when nothing moves, and blinks slowly every few seconds. It uses its own dark lids, never the Sleepy Eye / Millionaire Wink eyelid, and costs about 0.1 ms a frame (it only runs while paused).
+* On-Beat Bumpers: a pop-bumper hit that lands on the music's beat (92 BPM on the table, 140 BPM in the Void) scores a small +1,500 bonus (x2 in the Void) with a new original MPC-style drum hit, a cyan ring on the bumper and an "ON BEAT" popup. At most once every 2.2 s, so it stays occasional (about 1 hit in 7 for the autoplay bot).
+* Polaroid Party: a Beast Party fires a one-off camera flash with viewfinder corners and a shutter click and keeps a polaroid of that moment. The game-over screen shows it small next to a SAVE PHOTO button: downloads a PNG on desktop and Android, opens the iPhone share sheet (Save Image) on iOS, with an open-the-image fallback. No party that game = nothing extra on the screen.
+* Sound: 2 new originals, `onbeat` (3 tunings) and `shutter`, designed, mastered and encoded like the v1.6 sounds (Opus + MP3, limiter -1.2 dBFS); 68 sounds in total, all others byte-identical.
+
 ## v1.9.1 — 2026-12-01 (iPhone sound fix)
 Ogbe reported no sound on iPhone; the fix is approved and released. Only js/audio.js changed (sounds, mix and gameplay are identical).
 * iOS plays Web Audio in the "ambient" audio session, so the side ring/silent switch mutes the whole game. The game now asks for the "playback" session (`navigator.audioSession.type`, iOS 16.4+) and, on older iOS, loops a silent HTML audio clip started on the first tap (the unmute-ios-audio trick).
