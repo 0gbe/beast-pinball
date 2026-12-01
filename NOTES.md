@@ -119,6 +119,12 @@ Recommended backend: Supabase free tier (sign in with GitHub). See backend/READM
 * **Sounds**: `tools/sound/design.py` has `sputter` (warn, -21 LUFS), `wakeup` (stinger, -17) and `wink` (ui, -22); `python3 tools/sound/add_sounds.py sputter wakeup wink` masters and encodes only those and merges them into `js/sounds-data.js`. `BP.audio.stop(name)` fades out a playing sound.
 * **Tests**: `node tests/v18-features.mjs` (all 4 features, mobile fit, 20 sim minutes of autoplay) -> `screenshots-v1/21-v18-*.png` and `test-report-v1.8.json`.
 
+## v1.9 (how it works)
+* **Characters:** `assets/characters/main-camo.png` is re-cut by `tools/cutout-main.py` from the original 1500 px render (local isnet model, hole fill, 3 px erode, edge colour decontamination), 302x720, embedded as WebP in assets-data.js as `camo`. The pixel crew (`pxbeanie`, `pxgorilla`, `pxhood`) are the lossless 32 px PNGs (about 1 KB each). `#board` has two hero images (`.hero-side` for wide screens, `.hero-in` in the panel header on phones). `drawPixelCrew()` in game.js draws the three canvases on the game-over screen.
+* **Credits:** only "made by akidcalledbeast" appears next to the art. The "by Ogbe" credit stays on the title.
+* **Big Eye:** `G.bigEyeKick(kind, force)` (game.js) is called from `G.msg` for the trigger words and from `millionaireWink()`. `drawBigEye()` (render.js) redraws the iris disc from the painting (`R.imgs.pfmain`) at an offset inside the lid shape over a sclera fill, then re-draws the VOID and EXTRA BALL unlit inserts. Offsets come from `R.bigEyeOffset(kind, tau, dur, sgn)`. 5 s cooldown (`BIG_EYE_GAP`).
+* **Outlanes:** divider top is y=640 (was 726), see `lower()` in tables.js. Measure with `BALLS=1200 W=4 node tests/outlane.mjs` (uses `stats.drainL/R/C` and `outEnterL/R`). Before = 76.8% of drains through outlanes, after = 46.4%. Other things tried: a second one-way gate on the wall (left outlane nearly sealed, kickback rarely used) and a 668 divider plus gate (created a trap: 2,800 stuck nudges). Both rejected.
+
 ## Publishing (text-only repo)
 **Live game:** https://0gbe.github.io/beast-pinball/ served by the GitHub *user site* repo **0gbe/0gbe.github.io**
 (GitHub Pages publishes user-site repos from `main` automatically; the user can't sign in on the web to enable
