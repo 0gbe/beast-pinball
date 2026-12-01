@@ -125,6 +125,10 @@ Recommended backend: Supabase free tier (sign in with GitHub). See backend/READM
 * **Big Eye:** `G.bigEyeKick(kind, force)` (game.js) is called from `G.msg` for the trigger words and from `millionaireWink()`. `drawBigEye()` (render.js) redraws the iris disc from the painting (`R.imgs.pfmain`) at an offset inside the lid shape over a sclera fill, then re-draws the VOID and EXTRA BALL unlit inserts. Offsets come from `R.bigEyeOffset(kind, tau, dur, sgn)`. 5 s cooldown (`BIG_EYE_GAP`).
 * **Outlanes:** divider top is y=640 (was 726), see `lower()` in tables.js. Measure with `BALLS=1200 W=4 node tests/outlane.mjs` (uses `stats.drainL/R/C` and `outEnterL/R`). Before = 76.8% of drains through outlanes, after = 46.4%. Other things tried: a second one-way gate on the wall (left outlane nearly sealed, kickback rarely used) and a 668 divider plus gate (created a trap: 2,800 stuck nudges). Both rejected.
 
+## v1.9.1 iPhone sound (how it works)
+* Cause: iOS Safari plays Web Audio in the "ambient" session; the ring/silent switch mutes it (HTML audio is not muted). `iosPlayback()` in audio.js sets `navigator.audioSession.type = 'playback'`, else (older iOS) loops a silent `<audio>` (data URI WAV) started inside the first tap. Ogg Opus only decodes on iOS 18.4+, older iOS uses the MP3 set (the decode probe is time-boxed and falls back).
+* Check without a phone: `SCEN=normal|opus-rejects|opus-hangs|offline-fails|audiosession node /workspace/pwtest/wk-audio.mjs` (Playwright WebKit, iPhone 13 UA; URL env var picks local or live; copy kept in tests/wk-audio.mjs). Playwright WebKit on Linux is not real iOS: it cannot reproduce the silent switch, so the fix is verified by the API calls and by simulating decoder failures.
+
 ## Publishing (text-only repo)
 **Live game:** https://0gbe.github.io/beast-pinball/ served by the GitHub *user site* repo **0gbe/0gbe.github.io**
 (GitHub Pages publishes user-site repos from `main` automatically; the user can't sign in on the web to enable

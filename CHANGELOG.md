@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.9.1 — 2026-12-01 (iPhone sound fix)
+Ogbe reported no sound on iPhone; the fix is approved and released. Only js/audio.js changed (sounds, mix and gameplay are identical).
+* iOS plays Web Audio in the "ambient" audio session, so the side ring/silent switch mutes the whole game. The game now asks for the "playback" session (`navigator.audioSession.type`, iOS 16.4+) and, on older iOS, loops a silent HTML audio clip started on the first tap (the unmute-ios-audio trick).
+* Decoding can no longer leave the game silent: every decode is time-boxed (Opus probe 4 s, each sound 15 s) and falls back to the MP3 set, and if the early offline decode produced no sounds the real audio context decodes again on the first tap.
+* iOS still needs one tap (PLAY) to unlock audio, as before.
+
 ## v1.9 — 2026-12-01 (new characters, Big Eye moves, fewer outlane drains)
 Approved by Ogbe as previewed (eye pace, divider height and credits unchanged). Requests: add the new characters (camo main character on the high-score list, 3 pixel characters on the game-over screen), make the big eye in the middle of the table move on big moments, and reduce outlane drains. Art credit on screen: "made by akidcalledbeast" (never Ogbe). The title still says "by Ogbe" (game credit only).
 * Main character (white bear-headed AKCB figure in a camo jacket): re-cut from the original render (the first cut-out still had a big grey background halo). Shown with a soft cyan neon glow beside the HIGH SCORES list (full height on wide screens, in the board header on phones) with the line "made by akidcalledbeast"; the #1 row also gets a lime edge.

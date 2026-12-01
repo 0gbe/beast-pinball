@@ -631,7 +631,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   // ---------- decoding ----------
   function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
-  function decode(ctx, ab) { return new Promise((res, rej) => { try { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); } catch (e) { rej(e); } }); }
+  function decode(ctx, ab, ms = 15000) { // v1.9.1: time-boxed, a decoder that never answers must not leave the game silent
+    return new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('decode timeout')), ms); const ok = b => { clearTimeout(to); res(b); }, no = e => { clearTimeout(to); rej(e); };
+      try { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); } catch (e) { no(e); } }); }
   function onset(buf) { // skip codec padding / encoder delay so every hit is sample-tight
     const d = buf.getChannelData(0); let pk = 0; for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
     const thr = Math.max(1e-4, pk * 1e-3); let i = 0; while (i < d.length && Math.abs(d[i]) < thr) i++;
@@ -641,7 +643,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const keys = Object.keys(DATA.opus).length ? Object.keys(DATA.opus) : Object.keys(DATA.mp3);
     if (!keys.length) return;
     let fmt = 'opus';
-    try { if (!DATA.opus[keys[0]]) throw 0; await decode(ctx, b64(DATA.opus[keys[0]])); } catch (e) { fmt = 'mp3'; }
+    try { if (!DATA.opus[keys[0]]) throw 0; await decode(ctx, b64(DATA.opus[keys[0]]), 4000); } catch (e) { fmt = 'mp3'; }
     A.format = fmt;
     await Promise.all(keys.map(async k => {
       try { const buf = await decode(ctx, b64(DATA[fmt][k])); A.buffers[k] = buf; A.offsets[k] = onset(buf); }
@@ -787,11 +789,25 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   }
 
   // ---------- context lifecycle (iOS / Safari unlock) ----------
+  // iOS Safari plays Web Audio in the "ambient" audio session, so the side ring/silent switch mutes the whole game (HTML audio is not muted).
+  // v1.9.1: ask for the "playback" session (Safari 16.4+/iOS 16.4+, no gesture needed). Older iOS: loop a silent <audio> clip (started in a tap),
+  // which moves the page to the media channel (the unmute-ios-audio trick).
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function iosPlayback() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
+    if (!IOS || navigator.audioSession) return;
+    try {
+      if (!A.sil) { const a = document.createElement('audio'); a.src = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA'; a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('webkit-playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.disableRemotePlayback = true; a.volume = 1; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); A.sil = a; }
+      if (A.sil.paused) { const pr = A.sil.play(); if (pr && pr.catch) pr.catch(() => { }); }
+    } catch (e) { }
+  }
+  iosPlayback();
   function init() {
+    iosPlayback();
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     if (!A.ctx) {
       try { A.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { A.ctx = new AC(); }
-      A.g = buildGraph(A.ctx); if (!A.decoding) A.decoding = decodeAll(A.ctx);
+      A.g = buildGraph(A.ctx); if (!A.decoding || (A.ready && !Object.keys(A.buffers).length)) { A.ready = false; A.decoding = decodeAll(A.ctx); }
       // iOS unlock: play a one-sample silent buffer inside the user gesture
       try { const b = A.ctx.createBuffer(1, 1, 22050), s = A.ctx.createBufferSource(); s.buffer = b; s.connect(A.ctx.destination); s.start(0); } catch (e) { }
     }
