@@ -122,6 +122,14 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
 .snap-side span { font: 700 11px system-ui, Arial, sans-serif; color: #3dff9e; min-height: 13px; }
 @media (max-height: 700px) { .snap canvas { width: 72px; } .snap { margin-bottom: 8px; gap: 12px; } }
 @media (max-height: 600px) { .snap canvas { width: 54px; } .snap { margin-bottom: 6px; } .snap-side b { display: none; } }
+
+/* v1.11 Beat My Score Link: the friend's target on the title screen (only when the page was opened from a ?beat= link) */
+.beat-pill { margin: -4px auto 10px; display: table; max-width: 92%; padding: 3px 12px; font: italic 900 13px/1.25 "Arial Black", Arial, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: #ffd23a; border: 2px solid rgba(255,210,58,.75); border-radius: 999px; background: rgba(255,210,58,.08); text-shadow: 0 0 8px rgba(255,210,58,.5); }
+.beat-pill.hidden { display: none; }
+@media (max-height: 700px) { .beat-pill { margin-bottom: 6px; font-size: 12px; } }
+@media (max-height: 600px) { .beat-pill { margin: -2px auto 4px; font-size: 11px; padding: 1px 10px; } .beat-pill:not(.hidden) + .daily { margin-bottom: 3px; padding: 3px 10px; } }
+/* game-over: the target pill may wrap to two lines on a narrow phone instead of running off the panel */
+.rival.tgt { display: block; width: fit-content; max-width: 96%; box-sizing: border-box; font-size: 12px; border-radius: 16px; padding: 3px 12px; text-wrap: balance; }
 </style>
 </head>
 <body>
@@ -140,6 +148,7 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
     <h1 class="logo" aria-label="Beast PinBall by Ogbe"><span>BEAST</span><em>PinBall</em></h1>
     <p class="by">by Ogbe</p>
     <p class="tag">Roll the eyeball. Light the toys. Teleport to the Void.</p>
+    <p id="beat-pill" class="beat-pill hidden"></p>
     <div id="daily" class="daily" aria-live="polite">
       <div class="dl">TODAY'S CHALLENGE</div>
       <div class="dn" id="daily-name"></div>

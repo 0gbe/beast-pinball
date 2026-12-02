@@ -1437,7 +1437,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const bottomPlay = p => { hpill(x, sc, PL, NEON.cyan); htext(x, sc, 'BALL ' + p.ball, PL.x + PL.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 20, { glow: NEON.cyan, maxW: PL.w - 34 });
       hpill(x, sc, PR, NEON.mag); htext(x, sc, p.right, PR.x + PR.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 18, { fill: NEON.lime, glow: NEON.lime, maxW: PR.w - 34 });
       if (p.mb) { hpill(x, sc, PC, NEON.lime); htext(x, sc, 'MULTIBALL!', PC.x + PC.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 15, { fill: NEON.lime, glow: NEON.lime, maxW: PC.w - 26 }); }
-      else if (p.x2) { hpill(x, sc, PC, NEON.mag, rgba(NEON.mag, p.x2on ? 0.55 : 0.2)); htext(x, sc, '2X BEAST', PC.x + PC.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 15, { fill: p.x2on ? '#fff' : NEON.lime, glow: NEON.mag, maxW: PC.w - 26 }); } };
+      else if (p.x2) { hpill(x, sc, PC, NEON.mag, rgba(NEON.mag, p.x2on ? 0.55 : 0.2)); htext(x, sc, '2X BEAST', PC.x + PC.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 15, { fill: p.x2on ? '#fff' : NEON.lime, glow: NEON.mag, maxW: PC.w - 26 }); }
+      else if (p.tgt) { // v1.11 Beat My Score Link: the friend's target, two short lines ("BEAT OGBE'S" / "1,240,000")
+        const [a, b] = p.tgt.split('|'), hit = /!$/.test(a); hpill(x, sc, PC, hit ? NEON.lime : NEON.gold, hit ? rgba(NEON.lime, 0.22) : undefined);
+        htext(x, sc, a, PC.x + PC.w / 2 + 2, ROW.y + 12, 11.5, { fill: hit ? '#fff' : NEON.gold, glow: hit ? NEON.lime : NEON.gold, maxW: PC.w - 26 }); htext(x, sc, b, PC.x + PC.w / 2 + 2, ROW.y + 26, 12.5, { fill: '#fff', maxW: PC.w - 26 }); } };
     const wide = (s, col, fill) => { const P = { x: 14, w: 502 }; hpill(x, sc, P, col); htext(x, sc, s, 265, ROW.y + ROW.h / 2 + 1, 18, { fill: fill || '#fff', glow: col, maxW: 440 }); };
     if (h.kind === 'play') {
       hbox(x, sc, NEON.cyan); htext(x, sc, BP.fmt(h.score), 265, BOX.y + BOX.h / 2 + 2, 58, { glow: NEON.lime, maxW: 420 }); bottomPlay(h);
@@ -1469,7 +1472,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function drawHUD(ctx, G) {
     blit(ctx, hudBack(), 0, 0);
     const h = G.hud || { kind: 'none' }; if (h.kind === 'play') R.lastPlay = h;
-    const key = R.neon + JSON.stringify(h.kind === 'msg' ? [h.big, h.small, h.flash, R.lastPlay && G.mode === 'play' && G.tableName === 'main' ? [R.lastPlay.ball, R.lastPlay.right, R.lastPlay.mb, R.lastPlay.x2, R.lastPlay.x2on] : 0] : h);
+    const key = R.neon + JSON.stringify(h.kind === 'msg' ? [h.big, h.small, h.flash, R.lastPlay && G.mode === 'play' && G.tableName === 'main' ? [R.lastPlay.ball, R.lastPlay.right, R.lastPlay.mb, R.lastPlay.x2, R.lastPlay.x2on, R.lastPlay.tgt] : 0] : h);
     if (!R.hudC || R.hudKey !== key) {
       const sc = R.s * R.dpr; if (!R.hudC) R.hudC = mkCanvas(LW * sc, DMD_H * sc);
       const x = R.hudC.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, R.hudC.width, R.hudC.height); x.scale(R.hudC.width / LW, R.hudC.height / DMD_H);
@@ -1695,6 +1698,22 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     }
     if (fl > 0) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,255,255,${(0.8 * Math.pow(Math.min(1, fl), 1.6) * red).toFixed(3)})`; ctx.fillRect(0, 0, R.canvas.width, R.canvas.height); ctx.restore(); }
   }
+
+  // ---- v1.11 Night Owl: a small moon glints in the blue street puddle right of the big eye (00:00-04:00 Puerto Rico time) ----
+  const MOON = { x: 394, y: 773 };
+  function drawMoon(ctx, G, t) {
+    const fl = G.owlFlare || 0, tw = 0.5 + 0.5 * Math.sin(t * 1.7), wob = Math.sin(t * 2.3) * 0.8;
+    ctx.save(); ctx.translate(MOON.x, MOON.y); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.22 + 0.1 * tw + 0.25 * fl; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 30 + 16 * fl); g.addColorStop(0, 'rgba(255,243,176,0.7)'); g.addColorStop(1, 'rgba(255,243,176,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 30 + 16 * fl, 22 + 10 * fl, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.5 + 0.2 * tw; ctx.fillStyle = '#fff6c8'; // wobbling reflection: a crescent cut from a soft disc, squashed like a wet-street reflection
+    ctx.save(); ctx.beginPath(); ctx.ellipse(wob * 0.4, 0, 8.5, 9.5, 0, 0, TAU); ctx.clip(); // crescent = the disc minus an offset disc (even-odd inside a clip, so nothing under it is erased)
+    ctx.beginPath(); ctx.rect(-20, -20, 40, 40); ctx.ellipse(wob * 0.4 + 4.2, -1.4, 7.4, 8.6, 0, 0, TAU); ctx.fill('evenodd'); ctx.restore();
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#d9ecff'; ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) { const ph = (t * 0.45 + i / 3) % 1; ctx.globalAlpha = 0.28 * (1 - ph); ctx.beginPath(); ctx.ellipse(0, 6, 8 + ph * 24, 2.6 + ph * 7, 0, 0, TAU); ctx.stroke(); } // slow ripples
+    const sp = Math.max(0, Math.sin(t * 0.9 + 1.3)) ** 24 + fl; // glint: a small 4-point star now and then
+    if (sp > 0.02) { ctx.globalAlpha = Math.min(1, sp); ctx.fillStyle = '#fff'; const L = 9 + 6 * fl; ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(0, -L); ctx.lineTo(3, -2); ctx.lineTo(L * 0.8, 0); ctx.lineTo(3, 2); ctx.lineTo(0, L * 0.7); ctx.lineTo(-3, 2); ctx.lineTo(-L * 0.8, 0); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
   function frame(G, dt) {
     const ctx = R.ctx, t = G.clock;
     const nl = R.neon = G.neonLevel ? G.neonLevel() : 1; // v1.8 Neon Sputter (1 = steady)
@@ -1712,6 +1731,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     ctx.beginPath(); ctx.rect(0, 0, 600, 1000); ctx.clip();
     ctx.drawImage(R.bg[which], 0, 0, 600, 1000);
     if (!bonus && G.bigEye) drawBigEye(ctx, G, t);
+    if (!bonus && G.nightOwl) drawMoon(ctx, G, t);
     // lit inserts (the unlit lens is part of the pre-rendered playfield)
     if (nl < 1) ctx.globalAlpha = nl;
     const ins = G.inserts[which]; for (let i = 0; i < ins.length; i++) if (ins[i].lit(t)) drawInsertLit(ctx, which + i, ins[i]);
@@ -1904,8 +1924,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       ballStats: newBallStats(), dropResetAt: 0, rampCount: 0, giFlash: 0, trans: null, endBallAt: 0, tableName: 'main', gameTime: 0,
       beastsAwake: [false, false, false, false], partyCount: 0, partyUntil: 0, dailyPending: null,
       winked: false, wink: null, sputterAt: 0, sputterUntil: 0, rival: null,
-      polaroid: null, polaroidBlob: null, snapSaving: false, polaroidScore: 0, snapReq: false, camFlash: 0, camBrk: 0, onBeatAt: -9,
+      targetHit: false, nightOwl: false, owlPaid: false, owlFlare: 0, tiltAt: -1, polaroid: null, polaroidBlob: null, snapSaving: false, polaroidScore: 0, snapReq: false, camFlash: 0, camBrk: 0, onBeatAt: -9,
     });
+    G.nightOwl = isNightOwl();
     G.ch = newChallenge();
     for (const d of MD.drops) { d.down = false; d.on = true; }
     for (const c of MD.chars) { c.wob = 0; c.hop = 0; }
@@ -2035,7 +2056,53 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     G.giFlash = 1; G.giColor = '61,255,158'; R.shake = 8; G.partyGi = true;
     for (const c of MD.chars) { c.hop = 1; R.particle(c.x, c.y - 20, c.color, 18, 260); }
     chEvent('party');
+    if (G.nightOwl && !G.owlPaid) { G.owlPaid = true; const ov = add(OWL_BONUS); G.owlFlare = 1; G.stats.owlBonus = (G.stats.owlBonus || 0) + 1; R.popup(280, 400, 'NIGHT OWL +' + BP.fmt(ov), '#fff3b0'); R.particle(394, 773, '#fff3b0', 16, 160); G.msg('NIGHT OWL', '+' + BP.fmt(ov), 1.8); }
   }
+  // ---------- v1.11 Night Owl ----------
+  // 00:00-03:59 America/Puerto_Rico (Intl with an explicit timeZone, never the device zone): a small moon glints in a street puddle and the first
+  // Beast Party of the game pays a bonus. Decided when a game starts. Test hook: __pin.setHour(h | Date | null).
+  const OWL_BONUS = 25000;
+  function prHour(d = new Date()) {
+    if (G.hourOverride !== undefined && G.hourOverride !== null) return G.hourOverride instanceof Date ? prHour2(G.hourOverride) : ((+G.hourOverride % 24) + 24) % 24;
+    return prHour2(d);
+  }
+  function prHour2(d) {
+    try { const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Puerto_Rico', hour: 'numeric', hourCycle: 'h23' }).formatToParts(d).find(x => x.type === 'hour').value; return h % 24; }
+    catch (e) { return new Date(d.getTime() - 4 * 3600e3).getUTCHours(); } // Puerto Rico is UTC-4 all year
+  }
+  function isNightOwl() { const h = prHour(); return h >= 0 && h < 4; }
+  G.isNightOwl = isNightOwl; G.prHour = prHour;
+  // ---------- v1.11 Beat My Score Link ----------
+  // ?beat=1240000&by=OGBE. Digits only (1-8 of them, > 0), name A-Z0-9 up to 8 characters. Anything else is ignored (never parsed as HTML, only drawn as canvas text / textContent).
+  const BEAT_MAX_DIGITS = 8;
+  function cleanBy(v) { return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
+  function parseBeat(search) {
+    let q; try { q = new URLSearchParams(search || ''); } catch (e) { return null; }
+    const b = q.get('beat'); if (b === null || !new RegExp('^[0-9]{1,' + BEAT_MAX_DIGITS + '}$').test(b)) return null;
+    const score = parseInt(b, 10); if (!(score > 0)) return null;
+    return { score, name: cleanBy(q.get('by')) };
+  }
+  G.parseBeat = parseBeat; G.cleanBy = cleanBy;
+  G.target = parseBeat(typeof location !== 'undefined' ? location.search : '');
+  const tgtWho = () => G.target && G.target.name ? G.target.name + "'S" : 'THIS';
+  G.targetLines = () => G.target ? (G.targetHit ? ['BEAT ' + (G.target.name || 'IT') + '!', BP.fmt(G.target.score)] : ['BEAT ' + tgtWho(), BP.fmt(G.target.score)]) : null;
+  function targetCheck() {
+    if (!G.target || G.targetHit || G.mode !== 'play' || G.score < G.target.score) return;
+    G.targetHit = true; G.stats.targetsBeat = (G.stats.targetsBeat || 0) + 1;
+    const who = G.target.name || 'THE TARGET';
+    G.msg('BEAT ' + who + '!', 'PASSED ' + BP.fmt(G.target.score), 2.2); AU.play('lit');
+    R.popup(280, G.tableName === 'bonus' ? 480 : 520, 'BEAT ' + who + '!', '#d4ff00'); R.particle(280, 500, '#d4ff00', 22, 300);
+  }
+  // ---------- v1.11 Eye Roll ----------
+  // A full TILT makes every eyeball roll its iris round in an annoyed circle (visual only: the ball keeps draining exactly as before).
+  const ROLL_DELAY = 0.12, ROLL_DUR = 1.35;
+  function eyeRollGaze(tau) { // -> [gx, gy] target gaze, or null when no roll is running
+    const u = (tau - ROLL_DELAY) / ROLL_DUR; if (u < -0.001 || u > 1.12) return null;
+    const c = Math.min(1, Math.max(0, u)), e = c < 0.5 ? 2 * c * c : 1 - 2 * (1 - c) * (1 - c);
+    const th = Math.PI * 0.62 + Math.PI * 1.85 * e, amt = u < 0 ? 0 : u > 1 ? Math.max(0, 1 - (u - 1) / 0.12) : Math.min(1, u / 0.1);
+    return [Math.cos(th) * 0.88 * amt, Math.sin(th) * 0.88 * amt, amt];
+  }
+  G.eyeRollGaze = eyeRollGaze;
   // ---------- v1.10 On-Beat Bumpers ----------
   // A pop-bumper hit that lands on the music's quarter-note pulse (92 BPM on the table, 140 BPM in The Void) adds a layered MPC-style drum hit and a small bonus.
   // Occasional on purpose: a tight window around the beat plus a cooldown, so it never turns into noise.
@@ -2167,11 +2234,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function spawnInLane() { const b = new BP.Ball(MD.serve.x, MD.serve.y); G.tables.main.world.balls.push(b); return b; }
   function startBall() {
     sputterStop();
-    G.tilted = false; G.tiltWarn = 0; G.tiltMeter = 0; G.bonusMult = 1; G.ballStats = newBallStats(); G.savePending = true;
+    G.tilted = false; G.tiltAt = -1; G.tiltWarn = 0; G.tiltMeter = 0; G.bonusMult = 1; G.ballStats = newBallStats(); G.savePending = true;
     endParty();
     for (const f of Object.values(MD.flippers)) f.enabled = true;
     const b = spawnInLane(); G.skillActive = true; G.skillLane = Math.floor(Math.random() * 3); G.autoServe = false;
     G.msg('BALL ' + G.ballNum, 'PLUNGE FOR SKILL SHOT', 2, { now: true });
+    if (G.target && !G.targetHit) G.msg('BEAT ' + tgtWho(), BP.fmt(G.target.score), 2); // v1.11: the full target line right after the ball intro
     return b;
   }
   function launch(b, power) {
@@ -2235,13 +2303,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     G.tiltMeter += 1;
     if (G.tiltMeter > 2.6) {
       G.tiltWarn++; G.tiltMeter = 1.2;
-      if (G.tiltWarn >= 3) { sputterStop(); G.resetSleep(); G.tilted = true; for (const t of Object.values(G.tables)) for (const f of Object.values(t.def.flippers)) f.enabled = false; G.msg('TILT', 'FLIPPERS OFF', 3, { now: true }); AU.play('tilt'); }
+      if (G.tiltWarn >= 3) { sputterStop(); G.resetSleep(); G.tilted = true; G.tiltAt = G.clock; G.stats.eyeRolls = (G.stats.eyeRolls || 0) + 1; for (const t of Object.values(G.tables)) for (const f of Object.values(t.def.flippers)) f.enabled = false; G.msg('TILT', 'FLIPPERS OFF', 3, { now: true }); AU.play('tilt'); }
       else { G.msg('WARNING', 'DANGER ' + G.tiltWarn + ' OF 2', 1.2, { now: true }); AU.play('tiltwarn'); sputter(); }
     }
   }
   function step() {
     const W = G.world(), D = G.def(); let flipped = false;
-    G.gameTime += STEP;
+    G.gameTime += STEP; targetCheck();
     // inputs -> flippers
     for (const side of ['L', 'R']) {
       const f = D.flippers[side], p = G.input[side] && G.mode === 'play';
@@ -2506,7 +2574,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     else right = 'VOID ' + (G.nextBonusAt >= 1e6 ? +(G.nextBonusAt / 1e6).toFixed(1) + 'M' : G.nextBonusAt / 1000 + 'K');
     d.text(right, 127 - d.width(right), 25, 1, 2);
     if (G.beastLeft > 0) d.center('2X', 25, 1, Math.floor(t * 4) % 2 ? 3 : 1);
-    G.hud = { kind: 'play', score: G.score, ball: G.ballNum, right, x2: G.beastLeft > 0, x2on: G.beastLeft > 0 && Math.floor(t * 4) % 2 === 1, mb: !!G.multiballActive, mission: !!G.mission };
+    G.hud = { kind: 'play', score: G.score, ball: G.ballNum, right, x2: G.beastLeft > 0, x2on: G.beastLeft > 0 && Math.floor(t * 4) % 2 === 1, mb: !!G.multiballActive, mission: !!G.mission, tgt: G.targetLines() ? G.targetLines().join('|') : '' };
   }
 
   // ---------- UI overlays ----------
@@ -2538,11 +2606,18 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const daily = !c ? '' : c.done ? ` and beat today's challenge, ${name}!` : `. Today's challenge, ${name}, got away this time.`;
     return `I scored ${BP.fmt(G.score)} on Beast PinBall by @_0gbe${daily} Can you beat it?`;
   }
-  const shareIntent = () => 'https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(GAME_URL);
+  // v1.11 Beat My Score Link: the shared link carries the score and the name (?beat=1240000&by=OGBE)
+  function shareUrl() {
+    if (!(G.score > 0)) return GAME_URL;
+    const el = typeof document !== 'undefined' && document.getElementById('entry-name'), by = cleanBy((el && el.value) || localStorage.getItem('beastPinball.lastName') || '');
+    return GAME_URL + '?beat=' + Math.min(Math.floor(G.score), 99999999) + (by ? '&by=' + by : '');
+  }
+  G.shareUrl = shareUrl;
+  const shareIntent = () => 'https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(shareUrl());
   async function shareScore() {
     const text = shareText(), coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     if (coarse && navigator.share) {
-      try { await navigator.share({ title: 'Beast PinBall', text, url: GAME_URL }); G.lastShare = 'native'; return; }
+      try { await navigator.share({ title: 'Beast PinBall', text, url: shareUrl() }); G.lastShare = 'native'; return; }
       catch (e) { if (e && e.name === 'AbortError') { G.lastShare = 'cancelled'; return; } } // cancelled = done; other errors fall back
     }
     window.open(shareIntent(), '_blank', 'noopener'); G.lastShare = 'intent';
@@ -2561,7 +2636,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const el = $('entry-rival'), score = G.score; el.classList.add('hidden'); G.rival = null;
     let list = G.scoreCache || []; try { list = await G.store.list(10); } catch (e) { }
     if (G.mode !== 'over' || G.score !== score) return;
-    const r = nextRival(score, list); G.rival = r; if (!r) return;
+    const r = nextRival(score, list); G.rival = r;
+    if (G.target) { // v1.11: a friend's link: ONE pill, the target replaces the rival line (both fit: "BEAT OGBE + #1 HIGH SCORE!" when you beat it and top the board)
+      const who = G.target.name || 'THE TARGET', tf = BP.fmt(G.target.score), beat = score >= G.target.score;
+      el.textContent = beat ? (r && r.top ? 'BEAT ' + who + ' + #1 HIGH SCORE!' : 'YOU BEAT ' + who + (G.target.name ? "'S " : ' ') + tf + '!') : BP.fmt(G.target.score - score) + ' SHORT OF ' + who + (G.target.name ? "'S " : ' ') + tf;
+      el.classList.add('tgt'); el.classList.toggle('top', beat); el.classList.remove('hidden'); return;
+    }
+    el.classList.remove('tgt'); if (!r) return;
     el.textContent = r.text; el.classList.toggle('top', r.top); el.classList.remove('hidden');
   }
   // v1.9: three pixel-art characters on the game-over screen. Drawn from the 32px sources at an integer scale with smoothing off (always crisp).
@@ -2763,6 +2844,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       const tgt = b.droop || 0; b.lid = tgt >= (b.lid || 0) ? tgt : Math.max(tgt, (b.lid || 0) - dt * 3); // Sleepy Eye lids ease open when it rolls away
       if (b.lid > 0) { const k = Math.min(1, dt * 6 * b.lid); b.gx += (0 - b.gx) * k; b.gy += (0.28 - b.gy) * k; } // drowsy eye drifts to look down/ahead, so the lid sits across the iris
     }
+    if (G.tilted && G.tiltAt >= 0) { const rg = eyeRollGaze(G.clock - G.tiltAt); if (rg) { const k = Math.min(1, dt * 40); for (const b of G.balls()) { b.gx += (rg[0] - b.gx) * k; b.gy += (rg[1] - b.gy) * k; } } } // v1.11 Eye Roll (no eyelid)
+    G.owlFlare = Math.max(0, (G.owlFlare || 0) - dt * 0.7);
     BP.updateEye(G.coreEye, dt, null);
   }
   function logErr(err) { console.error(err); G.stats.errors.push(String(err && err.stack || err)); }
@@ -2775,7 +2858,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     simulate(seconds) { const n = Math.round(seconds / STEP); for (let i = 0; i < n; i++) { if (G.mode !== 'play') break; G.clock += STEP; safeStep(); if (G.msgs.length > 20) G.msgs.length = 1; } return G.stats; },
     setScore(n) { G.score = n; },
     setDay(d) { G.dayOverride = d; if (G.ch) G.ch = newChallenge(); },
-    challenges: CHALLENGES, challengeFor, dayKey, wake, startMultiball, peek: PEEK, beastParty, savePolaroid,
+    challenges: CHALLENGES, challengeFor, dayKey, wake, startMultiball, peek: PEEK, beastParty, savePolaroid, setHour(h) { G.hourOverride = h; G.nightOwl = isNightOwl(); }, eyeRollGaze,
   };
 
   // ---------- boot ----------
@@ -2784,6 +2867,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     R.resize(); window.addEventListener('resize', () => R.resize());
     await R.loadImages(['floral', 'hat', 'hoodie', 'raccoon']);
     resetGameState(); bindUI(); showStart();
+    if (G.target) { const bp = $('beat-pill'); bp.textContent = 'BEAT ' + (G.target.name ? G.target.name + "'S " : '') + BP.fmt(G.target.score); bp.classList.remove('hidden'); }
     window.addEventListener('keydown', e => key(e, true)); window.addEventListener('keyup', e => key(e, false));
     R.canvas.addEventListener('pointerdown', pdown); window.addEventListener('pointerup', pup); window.addEventListener('pointercancel', pup);
     document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused && !G.autoplay) togglePause(); });

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.11 — 2026-12-02 (Eye Roll, Beat My Score Link, Night Owl)
+Three of today's ideas, approved by Ogbe and released exactly as previewed. Physics, tables, scoring (apart from the Night Owl bonus), characters, Big Eye, the On-Beat Bumpers and Polaroid Party, the 19-second Void and the v1.6/v1.10 sound mix are unchanged. No art credit to Ogbe anywhere; the title still says "by Ogbe".
+* Eye Roll: on a full tilt the eyeball rolls its iris one slow annoyed turn (no eyelid) before the ball drains. Visual only; the drain flow is unchanged.
+* Beat My Score Link: Share on X now links to `?beat=<score>&by=<NAME>`. A friend sees "BEAT OGBE'S 1,240,000" on the title screen and in the HUD, gets a callout when they pass it, and the game-over pill shows how they did against it. The link is sanitised (1-8 digits, name A-Z0-9 up to 8 characters).
+* Night Owl: 00:00-03:59 Puerto Rico time (Intl, America/Puerto_Rico), a small moon glints in a street puddle and the first Beast Party of the game pays +25,000 "NIGHT OWL".
+* No new sounds (68 as in v1.10). Physics, tables, scoring (apart from the Night Owl bonus), characters, Big Eye, the On-Beat Bumpers and Polaroid Party are unchanged.
+
 ## v1.10 — 2026-12-01 (Peekaboo Pause, On-Beat Bumpers, Polaroid Party)
 Three of today's ideas, approved by Ogbe and released exactly as previewed. Physics, tables, scoring rules (apart from the small on-beat bonus), the v1.9 characters / Big Eye / outlanes, the v1.9.1 iPhone sound fix, the 19-second Void and the v1.6 sound mix are unchanged. No art credit to Ogbe anywhere; the title still says "by Ogbe".
 * Peekaboo Pause: the pause panel shows the eyeball. It follows your mouse or finger, looks around by itself when nothing moves, and blinks slowly every few seconds. It uses its own dark lids, never the Sleepy Eye / Millionaire Wink eyelid, and costs about 0.1 ms a frame (it only runs while paused).
