@@ -1,11 +1,13 @@
 # Beast PinBall
 
-A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball for a ball.
+A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball for a ball. Art made by **akidcalledbeast**.
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
+**v2.2** has two tables on the title screen: **Old School Table** (the v1.11 2D game) and **3D Table** (WebGL, lazy-loaded three.js). The last choice is remembered. `?2d=1` forces Old School.
+
 * Static site, no build step. All paths are relative (works from the `/beast-pinball/` sub-path).
-* Character sprites are embedded as data URIs inside `js/beast-pinball.js`, so the repo is text-only.
+* Character sprites and the original sound set (Opus + MP3) are embedded as data URIs inside `js/beast-pinball.js`, so most of the repo is text-only. `js/three.min.js` is the vendored three.js r160 used only after 3D Table is picked.
 * Controls: `Z` / Left Shift = left flipper, `/` / Right Shift = right flipper, hold `Space` = plunger,
   `X` `.` `↑` = nudge, `P` pause, `M` sound. On phones: tap left/right half, hold bottom-right to plunge.
 * High scores are saved per device until a Supabase project is connected; see `backend/README.md`
@@ -16,7 +18,9 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 index.html (page + styles)
 js/beast-pinball.js  the whole game in one file, sections in this order:
   assets-data (sprites as data URIs), physics (960 Hz collisions), tables, eyeball,
-  dmd (dot-matrix), sounds-data (the original sound set, base64 Opus + MP3), audio (Web Audio engine), scores (high score adapters), render, game
+  dmd (dot-matrix), sounds-data (the original sound set, base64 Opus + MP3), audio
+  (Web Audio engine), scores (high score adapters), render, render3d, game
+js/three.min.js      three.js r160, loaded only for 3D Table
 js/config.js         leaderboard config (Supabase URL + publishable key)
 backend/             Supabase SQL + setup guide;  NOTES.md design notes;  CHANGELOG.md
 ```

@@ -1,4 +1,31 @@
-# Changelog
+# Beast PinBall changelog
+
+## v2.2 — 2026-12-04 (3D Table + Old School, both live)
+
+Released today. This folds the unreleased v2.0 and v2.1 previews into one public release. Both tables are live on the title screen.
+
+**Old School Table** is still the v1.11 2D game: the same physics, scoring, cameras, On-Beat Bumpers, Polaroid Party, Eye Roll, Beat My Score Link, Night Owl, Peekaboo Pause, and The Void at 19 seconds.
+
+**Credits:** "by Ogbe" is the game credit only. Art remains "made by akidcalledbeast". The AKCB toys stay small and use the real character art.
+
+### Both tables
+- The title menu has two neon buttons, **Old School Table** and **3D Table**, that work with tap, click and keyboard (arrows / O / 3, then Enter or Space). The last choice is remembered in localStorage.
+- three.js is loaded only after 3D Table is picked. If WebGL is missing, or 3D is clearly too slow on a phone, the game offers or switches to Old School instead of stuttering. `?2d=1` (or `__pin.setQuality('2d')`) forces the 2D table.
+
+### 3D Table
+Built from the akidcalledbeast developer's note that the earlier live game felt like an early prototype, and from Ogbe's OK to put 3D, camera moves, animations and events to work, then to polish the look, the feel and iPhone performance.
+
+**Look.** A full cabinet with side art, speaker grilles, chrome side-rail caps, a lockdown bar and backbox trim, and a neon-skyline backglass that reads **BEAST PinBall**, **by Ogbe**, and **art made by akidcalledbeast**, plus a live DMD. The playfield is a real 3D table: the painted eye sits under a clear glass dome, inserts have printed labels and an additive glow, ramps are translucent decks with chrome rails, solid sling plastics carry printed neon arrows (pink left, lime right, flashing on hit), and the four AKCB toys stand on small glowing pedestals. Flippers are chrome bats with a neon underglow edge and lit rubber. Filmic ACES tone mapping and sRGB output run in the final pass (they were previously skipped because the scene renders into a render target). A neon studio environment map (softboxes and neon tubes) makes chrome and metal read. Quality tiers: **high** bloom, planar puddle reflections, AO, shadows, clearcoat and a cube-map reflection on the eyeball; **med** bloom and flashers, no shadows / planar / cube-ball / AO; **low** no bloom.
+
+**Play (3D only).** Flipper power has a slow take-up for a live catch and peaks mid-stroke, with a deadened bounce when the ball settles on a raised flipper. The ball is slightly heavier, with decaying sidespin / Magnus drift. Ramp exits and a gentle orbit assist feed the flippers instead of the outlanes. Finish all four missions → Beast Mode, then **Wizard Mode — Eye of the Beast** (3X, 40 seconds). The plunge has a 3D skill-shot camera. Phone haptics where `navigator.vibrate` exists. Tighter 3D screen shake.
+
+**Events (3D table presentation, same rules on both tables unless noted).** Beast Stampede, Eye Storm multiball, a timed Rain shower, and Ramp Combo, each with an on-table callout, a camera move, and an original synthesized sound. During a live ball the flippers stay on screen. 2D physics remains the source of truth.
+
+**Sound (3D only).** New original synthesized sounds, mastered through the existing pipeline (Opus + MP3, limiter −1.2 dBFS): `wizard` (Eye of the Beast opening), `wizardEnd` (the eye closing) and `skill3d` (the 3D skill shot). Old School still plays `skill`. All other sounds are unchanged from v1.11 plus the v2.0 event set (75 sounds in total).
+
+**Performance.** Two framing bugs are fixed: the 3D viewport was multiplied by the pixel ratio twice (on retina phones the table was zoomed and cropped, with the flippers cut off), and tone mapping never ran off-screen. Medium and low tiers ("lean") replace eight dynamic neon/spot lights with a baked additive neon-glow overlay, keep image-based reflections only on chrome, glass and the eyeball, run bloom at quarter resolution in two post passes, and drop clearcoat. Low draws straight to the canvas. Medium's pixel-ratio cap is 1.15, with down-only dynamic resolution in 0.05 steps to the tier floor (high 1.2 / med 1.0 / low 0.9) when a 1.5 s window drops under 58.5 fps, before any feature is dropped.
+
+The game must never get stuck. The Void still lasts 19 seconds on both tables.
 
 ## v1.11 — 2026-12-02 (Eye Roll, Beat My Score Link, Night Owl)
 Three of today's ideas, approved by Ogbe and released exactly as previewed. Physics, tables, scoring (apart from the Night Owl bonus), characters, Big Eye, the On-Beat Bumpers and Polaroid Party, the 19-second Void and the v1.6/v1.10 sound mix are unchanged. No art credit to Ogbe anywhere; the title still says "by Ogbe".

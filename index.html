@@ -15,7 +15,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #050307; overflow: hidden; color: #fff;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-canvas#game { position: fixed; inset: 0; touch-action: none; display: block; }
+canvas#game, canvas#game3d { position: fixed; inset: 0; touch-action: none; display: block; }
+canvas#game3d { z-index: 1; pointer-events: none; }
+canvas#game { z-index: 2; }
+canvas#game3d.off { display: none; }
 #hud { position: fixed; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 5; }
 #hud button { margin: 0; padding: 0; width: 38px; height: 38px; border-radius: 50%; border: 2px solid #00C8FF; color: #fff; font-size: 16px; cursor: pointer;
   background: radial-gradient(circle at 50% 30%, #232a3b, #0b0e15 72%); box-shadow: 0 0 0 2px rgba(0,0,0,.75), 0 0 10px rgba(0,200,255,.55), inset 0 0 8px rgba(0,200,255,.3); }
@@ -78,9 +81,10 @@ input#entry-name { width: 100%; font: 900 28px ui-monospace, "Courier New", mono
 .rival { margin: -6px auto 10px; display: table; padding: 3px 12px; font: italic 900 14px/1.25 "Arial Black", Arial, sans-serif; letter-spacing: 0.5px; text-transform: uppercase; color: #00C8FF; border: 2px solid rgba(0,200,255,0.75); border-radius: 999px; background: rgba(0,200,255,0.08); text-shadow: 0 0 6px rgba(0,200,255,0.6); max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rival.top { color: #D4FF00; border-color: rgba(212,255,0,0.8); background: rgba(212,255,0,0.08); text-shadow: 0 0 8px rgba(212,255,0,0.7); }
 .rival.hidden { display: none; }
-@media (max-height: 700px) { .crew { height: 84px; } .logo span { font-size: 52px; } .tag { margin: 8px 0 10px; } .daily { margin-bottom: 10px; padding: 6px 10px; } }
-@media (max-height: 600px) { .crew { height: 64px; } .logo { margin-top: 4px; } .logo span { font-size: 44px; } .logo em { font-size: 28px; } .by { font-size: 17px; margin-top: 5px; }
-  .tag { font-size: 13px; margin: 6px 0 8px; } .daily { margin-bottom: 8px; padding: 5px 10px; } .daily .dn { font-size: 15px; } button.big { padding: 11px 32px; } .panel { padding: 16px 16px; } }
+@media (max-height: 760px) { .crew { height: 76px; } .logo span { font-size: 52px; } .tag { margin: 6px 0 8px; } .daily { margin-bottom: 8px; padding: 5px 10px; } }
+@media (max-height: 700px) { .crew { height: 68px; } .logo span { font-size: 48px; } .logo em { font-size: 30px; } .by { font-size: 18px; margin-top: 6px; } .tag { margin: 5px 0 6px; } .daily { margin-bottom: 6px; padding: 4px 10px; } }
+@media (max-height: 600px) { .crew { height: 48px; } .logo { margin-top: 2px; } .logo span { font-size: 38px; } .logo em { font-size: 24px; } .by { font-size: 16px; margin-top: 3px; }
+  .tag { font-size: 12px; margin: 3px 0 4px; } .daily { margin-bottom: 4px; padding: 3px 8px; } .daily .dn { font-size: 14px; } button.big { padding: 11px 32px; } .panel { padding: 10px 14px; } #start .panel { max-height: 96vh; } }
 button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-color: #D4FF00; box-shadow: inset 0 0 0 1px rgba(212,255,0,.4); }
 
 /* ---- v1.9: main character on the high-score board, pixel crew on the game-over screen ---- */
@@ -130,14 +134,57 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
 @media (max-height: 600px) { .beat-pill { margin: -2px auto 4px; font-size: 11px; padding: 1px 10px; } .beat-pill:not(.hidden) + .daily { margin-bottom: 3px; padding: 3px 10px; } }
 /* game-over: the target pill may wrap to two lines on a narrow phone instead of running off the panel */
 .rival.tgt { display: block; width: fit-content; max-width: 96%; box-sizing: border-box; font-size: 12px; border-radius: 16px; padding: 3px 12px; text-wrap: balance; }
+
+/* v2.0 table picker on the start menu */
+.table-pick { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 2px; }
+.table-btn { width: 100%; box-sizing: border-box; margin: 0; font: 800 16px system-ui, Arial, sans-serif; padding: 13px 16px; border-radius: 14px; letter-spacing: .4px; cursor: pointer; }
+.table-btn.school { color: #e8fbff; border: 1px solid rgba(0,200,255,.85); background: linear-gradient(180deg, #1d3144, #0c121c); box-shadow: inset 0 0 0 1px rgba(0,200,255,.4), 0 0 16px rgba(0,200,255,.25); }
+.table-btn.table3d { border: none; color: #1a0610; background: linear-gradient(180deg, #ffe27a, #ff8a2a 60%, #ff3d8b); box-shadow: 0 6px 0 #7a1240, 0 0 24px rgba(255,120,60,.55); }
+.table-btn.table3d:active { transform: translateY(3px); box-shadow: 0 3px 0 #7a1240; }
+.table-btn.school:active { transform: translateY(2px); filter: brightness(1.15); }
+.table-btn.picked { box-shadow: inset 0 0 0 2px #D4FF00, 0 0 18px rgba(212,255,0,.35), 0 0 24px rgba(255,120,60,.4); }
+.table-btn.school.picked { box-shadow: inset 0 0 0 2px #D4FF00, 0 0 18px rgba(0,200,255,.45); }
+.table-btn:focus-visible { outline: 2px solid #D4FF00; outline-offset: 2px; }
+.table-btn[disabled] { opacity: .7; cursor: wait; }
+.table-note { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 8; width: min(420px, 92vw); text-align: center; padding: 10px 12px; border-radius: 14px; color: #fff;
+  background: linear-gradient(180deg, rgba(28,33,48,.96), rgba(10,12,18,.98)); border: 1px solid #00C8FF; box-shadow: 0 0 18px rgba(0,200,255,.3), 0 10px 28px rgba(0,0,0,.5); }
+.table-note p { margin: 0 0 8px; font: 700 13px system-ui, Arial, sans-serif; letter-spacing: .3px; }
+.table-note.hidden, #btn-play[hidden] { display: none !important; }
+@media (max-height: 760px) {
+  .table-pick { gap: 6px; margin: 6px 0 0; }
+  .table-btn { font-size: 15px; padding: 10px 14px; }
+  .table-btn.table3d { box-shadow: 0 4px 0 #7a1240, 0 0 16px rgba(255,120,60,.45); }
+}
+@media (max-height: 600px) {
+  .table-pick { gap: 5px; margin: 4px 0 0; }
+  .table-btn { font-size: 14px; padding: 8px 12px; }
+  .table-btn.table3d { box-shadow: 0 3px 0 #7a1240, 0 0 14px rgba(255,120,60,.45); }
+}
+
+
+/* 3D Table attract: let the machine show around the start card. Old School is unchanged. */
+body.table-3d #start {
+  background: rgba(6, 4, 12, 0.28);
+}
+body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .start-card {
+  background: rgba(10, 8, 18, 0.86);
+}
 </style>
 </head>
 <body>
+<canvas id="game3d" class="off" aria-hidden="true"></canvas>
 <canvas id="game" aria-label="Beast PinBall playfield"></canvas>
 
 <div id="hud">
   <button id="btn-pause" title="Pause (P)">⏸</button>
   <button id="btn-mute" title="Sound (M)">🔊</button>
+</div>
+<div id="table-note" class="table-note hidden" role="status" hidden>
+  <p id="table-note-txt">3D is running slow on this device.</p>
+  <div class="row">
+    <button type="button" id="btn-switch-2d">Old School Table</button>
+    <button type="button" id="btn-keep-3d">Keep 3D</button>
+  </div>
 </div>
 
 <section id="start" class="overlay hidden">
@@ -155,8 +202,12 @@ button.share { background: linear-gradient(180deg, #1d2a3a, #0b1018); border-col
       <div class="dd" id="daily-desc"></div>
       <div class="db" id="daily-best"></div>
     </div>
-    <button id="btn-play" class="big">PLAY</button>
-    <div class="row"><button id="btn-scores">HIGH SCORES</button><button id="btn-help">HOW TO PLAY</button></div>
+    <div class="table-pick" role="group" aria-label="Choose a table">
+      <button type="button" id="btn-play-2d" class="table-btn school" aria-pressed="false">Old School Table</button>
+      <button type="button" id="btn-play-3d" class="table-btn table3d" aria-pressed="false">3D Table</button>
+    </div>
+    <button type="button" id="btn-play" class="big" hidden tabindex="-1" aria-hidden="true">PLAY</button>
+    <div class="row"><button type="button" id="btn-scores">HIGH SCORES</button><button type="button" id="btn-help">HOW TO PLAY</button></div>
   </div>
 </section>
 
