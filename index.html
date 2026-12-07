@@ -169,6 +169,29 @@ body.table-3d #start {
 body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .start-card {
   background: rgba(10, 8, 18, 0.86);
 }
+
+/* ---- v2.4: player count, Weekly Crown, Pass & Play entry ---- */
+.players-pick { display: flex; gap: 8px; margin: 10px 0 0; }
+.pl-btn { flex: 1; box-sizing: border-box; margin: 0; font: 800 14px system-ui, Arial, sans-serif; padding: 9px 8px; border-radius: 12px; letter-spacing: .3px; cursor: pointer; color: #e8fbff; border: 1px solid rgba(0,200,255,.55); background: linear-gradient(180deg, #1d3144, #0c121c); }
+.pl-btn small { display: block; font: 700 10px system-ui, Arial, sans-serif; letter-spacing: 1px; text-transform: uppercase; opacity: .75; margin-top: 1px; }
+.pl-btn.picked { color: #1a0610; border-color: #D4FF00; background: linear-gradient(180deg, #f4ff9a, #D4FF00); box-shadow: 0 0 16px rgba(212,255,0,.4); }
+.pl-btn.picked small { opacity: .8; }
+.pl-btn:focus-visible { outline: 2px solid #D4FF00; outline-offset: 2px; }
+.players-note { margin: 5px 0 0; font: 600 11.5px/1.3 system-ui, Arial, sans-serif; color: #9ff6ff; opacity: .9; }
+.players-note.hidden { display: none; }
+.daily.off { opacity: .35; filter: grayscale(.6); }
+.table-pick { margin-top: 8px; }
+.crown-pill { margin: -4px auto 10px; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: 94%; padding: 2px 12px 2px 6px; font: italic 900 13px/1.2 "Arial Black", Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; color: #ffd23a; border: 2px solid rgba(255,210,58,.7); border-radius: 999px; background: rgba(255,210,58,.07); }
+.crown-pill.hidden { display: none; }
+.crown-ico { display: inline-block; width: 40px; height: 30px; flex: none; background: center / contain no-repeat; }
+.crown-pill .cw { font-size: 10px; letter-spacing: 1.4px; opacity: .85; }
+.crown-pill b { color: #D4FF00; text-shadow: 0 0 8px rgba(212,255,0,.5); } .crown-pill span:last-child { color: #fff; }
+.board li.crowned { box-shadow: inset 0 0 0 1px rgba(255,210,58,.55); }
+.board .crown-ico { height: 20px; width: 27px; vertical-align: -5px; margin-right: 6px; }
+.entry-2p { margin: -6px 0 10px; font: 800 14px ui-monospace, "Courier New", monospace; color: #e8e8ff; opacity: .9; letter-spacing: .5px; }
+.entry-2p.hidden { display: none; }
+@media (max-height: 700px) { .players-pick { margin-top: 6px; } .pl-btn { padding: 6px 8px; font-size: 13px; } .pl-btn small { display: inline; margin-left: 4px; } .players-note { display: none; } .crown-pill { margin-bottom: 6px; } .crown-ico { height: 24px; width: 32px; } }
+@media (max-height: 600px) { .pl-btn { padding: 4px 6px; font-size: 12px; } .crown-pill { margin: -2px auto 4px; padding: 0 10px 0 4px; font-size: 11px; } .crown-ico { height: 20px; width: 27px; } }
 </style>
 </head>
 <body>
@@ -196,12 +219,18 @@ body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .s
     <p class="by">by Ogbe</p>
     <p class="tag">Roll the eyeball. Light the toys. Teleport to the Void.</p>
     <p id="beat-pill" class="beat-pill hidden"></p>
+    <p id="crown-pill" class="crown-pill hidden" aria-live="polite"><span id="crown-ico" class="crown-ico" aria-hidden="true"></span><span class="cw">THIS WEEK'S CROWN</span><b id="crown-name"></b><span id="crown-score"></span></p>
     <div id="daily" class="daily" aria-live="polite">
       <div class="dl">TODAY'S CHALLENGE</div>
       <div class="dn" id="daily-name"></div>
       <div class="dd" id="daily-desc"></div>
       <div class="db" id="daily-best"></div>
     </div>
+    <div class="players-pick" role="group" aria-label="Players">
+      <button type="button" id="btn-1p" class="pl-btn picked" aria-pressed="true">1 Player</button>
+      <button type="button" id="btn-2p" class="pl-btn" aria-pressed="false">2 Players <small>Pass &amp; Play</small></button>
+    </div>
+    <p id="players-note" class="players-note hidden">Take turns, ball by ball, on this device. The Daily Challenge is 1 player only. (N toggles)</p>
     <div class="table-pick" role="group" aria-label="Choose a table">
       <button type="button" id="btn-play-2d" class="table-btn school" aria-pressed="false">Old School Table</button>
       <button type="button" id="btn-play-3d" class="table-btn table3d" aria-pressed="false">3D Table</button>
@@ -231,6 +260,7 @@ body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .s
       <li><b>Wake the Beasts:</b> each toy wakes up when you hit it or the shot next to it (Hypno: left orbit, Brim: right ramp, Hood and Racc: their inlanes). Wake all four for a <b>Beast Party</b> jackpot.</li>
       <li><b>Eye Mood:</b> the eyeball gets focused on a 2X combo and goes into a red frenzy at 3X.</li>
       <li><b>Today's Challenge:</b> a new goal every day. Finish it for a bonus and a spot on today's board.</li>
+      <li><b>Pass &amp; Play:</b> pick <b>2 Players</b> on the menu to take turns on one device. Each player keeps their own balls, lanes, toys, missions, tag letters and Void progress; the higher score wins.</li>
       <li>Kickback in the left outlane, ball save at the start of every ball.</li>
     </ul>
     <button data-back>BACK</button>
@@ -256,13 +286,14 @@ body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .s
 <section id="entry" class="overlay hidden">
   <form id="entry-form" class="panel" autocomplete="off">
     <div class="pixcrew" id="pixcrew" aria-hidden="true"></div>
-    <h2>GAME OVER</h2>
+    <h2 id="entry-title">GAME OVER</h2>
     <p class="final" id="entry-score">0</p>
+    <p class="entry-2p hidden" id="entry-2p"></p>
     <p class="rival hidden" id="entry-rival" aria-live="polite"></p>
     <div class="snap hidden" id="snap"><canvas id="snap-cv" width="330" height="385" role="img" aria-label="Your Beast Party polaroid"></canvas>
       <div class="snap-side"><b>PARTY PHOTO</b><button type="button" id="snap-save" class="snapbtn">SAVE PHOTO</button><span id="snap-note" aria-live="polite"></span></div></div>
     <p class="entry-daily hidden" id="entry-daily">Daily challenge complete! You'll go on today's board too.</p>
-    <label for="entry-name">Enter your name for the high score list</label>
+    <label for="entry-name" id="entry-label">Enter your name for the high score list</label>
     <input id="entry-name" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" spellcheck="false">
     <div class="row"><button type="submit" class="big" id="entry-save">SAVE SCORE</button><button type="button" id="entry-skip">SKIP</button><button type="button" id="entry-share" class="share" title="Share your score on X">SHARE ON X</button></div>
   </form>

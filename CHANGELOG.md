@@ -1,5 +1,37 @@
 # Beast PinBall changelog
 
+## v2.4 — 2026-12-07 (includes v2.3; gunmetal flippers are the 3D default)
+
+Released 2026-12-07 after Ogbe approved going live ("Put v2.3 + v2.4 live with gunmetal flippers."). Built on 2026-12-06 from ideas Ogbe approved (Milestone Melody, Pass & Play, Coqui Chorus from 12/5; Starstruck Pupil, Weekly Crown, Toy Bop from 12/6). Includes the v2.3 features (Graffiti Tag, Skyline Equalizer, premium 3D flippers). Satin **gunmetal** is the default 3D flipper finish; `?flip=brushed` or `?flip=black` still overrides it, as does `BP.R3.setFlipperFinish(name)`. Previous live tree: `backup-v2.2-live/`. Preview/publish trees: `backup-v2.3-preview/`, `backup-v2.4-live/`.
+
+### Both tables
+- **Pass & Play (1P / 2P).** The title menu has a **1 Player / 2 Players** switch (remembered; the N key toggles it) that works with Old School and 3D. Players alternate ball by ball (P1 ball 1, P2 ball 1, P1 ball 2 ... P2 ball 3), a "PLAYER 2 UP" callout and a soft two-note chime play between balls, and both scores show on the HUD (a P1 / P2 strip over the live score on Old School, the DMD line and the HUD strip in 3D). Each player keeps their own score, E-Y-E lanes, kickback, toy lights, multiball and mission progress, Graffiti Tag letters, extra balls, The Void ladder, wizard readiness and one-shot bonuses. The game ends with a winner callout (P1 WINS / P2 WINS / TIE GAME) and a chord; the winner enters their name first, then the other player; each score goes on the high score list and the Share / Beat My Score link carries the score of the player being entered. The Daily Challenge is 1 player only (dimmed in 2P, off during a 2P game).
+- **Milestone Melody.** Every 100,000 points one soft bell note (original FM synthesis, two registers) walks a 16-note A minor pentatonic tune in the song's key, and each time you reach the next Void threshold it resolves on a full A minor 9 chord. Quiet in the sfx bus, rate-limited (min 0.55 s; a big jump plays only the newest milestone), silent inside The Void.
+- **Coquí Chorus.** Hidden feat: five left orbits in a row (another shot breaks the row; 12 s max between orbits). Once per game (per player) a little coquí frog chorus ("co-QUÍ!", original FM/chirp synthesis, three pitches) joins the music for four bars, scheduled on the live sequencer (a call and its answer, then a build, then a fade), and pays a surprise +150,000 with a small "CO-QUI!" callout and a nod to Puerto Rico.
+- **Starstruck Pupil.** On a Super Jackpot (and, on the 3D table, the start of Wizard Mode) the eyeball's pupil pops into a golden five-point star with a few twinkles for about 2 seconds, then eases back. On the 3D table the eyeball turns to face the camera while it shines.
+- **Weekly Crown.** The best score of the week on this device (Pass & Play scores count; no online board) gets a spray-paint crown next to its name on the title screen, on its high-score row, and on a small plate on the 3D backglass. The week runs Monday to Sunday in America/Puerto_Rico time and the crown resets every Monday 00:00 PR time.
+- **Toy Bop.** After a quiet few seconds (no big scoring, no mission / multiball / event / wizard) the four little AKCB toys bob together on the beat for exactly one bar, then freeze. Visual only: small, the real characters, no physics change.
+
+### Sounds (87 buffers, was 79)
+New, all original synthesis: `mile` (2), `milechord`, `coqui` (3), `turn`, `star`. Mixed and mastered with the existing tools (quiet LUFS targets, true peak below -1 dBTP).
+
+The game must never get stuck. The Void still lasts 19 seconds on both tables. "by Ogbe" is the game credit; the art is "made by akidcalledbeast".
+
+Release verification (2026-12-06 preview, shipped 2026-12-07): bundle `publish-copy/js/beast-pinball.js` is 2,613,492 bytes, sha256 `46fc6d69c8fc42d20ce58c6362a83b872144a5872f7aaa3093a0b2502b886d7e`. WebKit iPhone 13 DSF3 3-run median fps vs the v2.3 preview: med 59.5 vs 61.8, low 61.7 vs 61.6, 2D 62.1 vs 62.2 (med is 2.3 fps under that preview bar; low/2D match). 60-min soaks in 3D 1P, 2D 1P and 3D Pass & Play: 0 stuck, 0 out-of-bounds, 0 console errors.
+
+## v2.3 — included in the v2.4 release (2026-12-07)
+
+Previewed 2026-12-04 on top of live v2.2 from three ideas Ogbe approved that day; shipped live as part of v2.4 on 2026-12-07.
+
+### Both tables
+- **Graffiti Tag.** Every ramp you make sprays one neon letter of **B-E-A-S-T** on the street floor (left of the eye, above the multiplier row). On the 3D table the letters are decals on the playfield; on Old School they are a matching overlay. Spelling the whole word pays **TAGGED**: 200,000, plus 50,000 for each earlier TAGGED in the same game (cap 400,000), multiplied by 2X/3X like any score, with a callout, flare, and a stinger. The word stays lit about 3 seconds and clears. Progress is saved per game (it survives a drain, like the E-Y-E lanes and missions) and resets on a new game. No letters while tilted. New original synthesized sounds: `spray` (3 variants) and `tagged`.
+
+### 3D table only
+- **Skyline Equalizer.** The neon skyline windows on the backglass light up like an equalizer in time with the music (a small analyser on the master bus; when sound is muted or locked it follows the beat clock instead) and flare on big hits, jackpots, parties and TAGGED. It is one extra draw call with no texture uploads. The towers are taller at the sides so the skyline is visible around the title; the title and DMD stay clear.
+- **Premium flippers.** New modelled bats with a rounded tapered shape and a real bevel, a dark rubber ring with visible thickness, a chrome pivot cap with a hex bolt, a neon underglow in the side colour, and a flash when you flip. Finish: satin gunmetal (default). Brushed steel and piano black are available with `?flip=brushed` / `?flip=black`. Physics is unchanged.
+
+The game must never get stuck. The Void still lasts 19 seconds on both tables. "by Ogbe" is the game credit; the art is "made by akidcalledbeast".
+
 ## v2.2 — 2026-12-04 (3D Table + Old School, both live)
 
 Released today. This folds the unreleased v2.0 and v2.1 previews into one public release. Both tables are live on the title screen.
