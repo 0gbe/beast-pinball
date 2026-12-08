@@ -4,6 +4,8 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
+**v3.0** remakes the 3D table in the akidcalledbeast (AKCB) style. It has a light studio cabinet, matte vinyl toy parts and a gallery-poster backglass (`?style=v25` gives the v2.5 look and `?style=classic` the original neon). It adds the new BEAST, the camo-jacket vinyl figure, as a 5th figure in the menu and backglass lineups and as a small decorative standee by the right flipper. It fits the iPhone 16 Pro in-app browser, plays no music and has softer sound effects. All character art is made by akidcalledbeast.
+
 **v2.5** (includes v2.3 and v2.4) has two tables on the title screen: **Old School Table** and **3D Table** (WebGL, lazy-loaded three.js), plus Pass & Play (1 or 2 players). The last table and player-count are remembered. `?2d=1` forces Old School. On the 3D table the flippers default to a satin gunmetal finish; `?flip=brushed` or `?flip=black` overrides it. The 3D table has a modern, restrained look (`?style=classic` brings back the original neon). Small extras: the eyeball glances at the lit skill-shot lane, the table glows gold after The Void, a Stats Locker card on the title screen, and a Hide and Seek game with the crew toys.
 
 * Static site, no build step. All paths are relative (works from the `/beast-pinball/` sub-path).

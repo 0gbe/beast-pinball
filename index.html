@@ -33,7 +33,7 @@ canvas#game3d.off { display: none; }
 .panel.left { text-align: left; }
 .crew { display: flex; justify-content: center; align-items: flex-end; gap: 4px; height: 120px; }
 .crew img { height: 100%; filter: drop-shadow(0 8px 10px rgba(0,0,0,.6)); animation: bob 2.4s ease-in-out infinite; }
-.crew img:nth-child(2) { animation-delay: .3s } .crew img:nth-child(3) { animation-delay: .6s } .crew img:nth-child(4) { animation-delay: .9s }
+.crew img:nth-child(2) { animation-delay: .3s } .crew img:nth-child(3) { animation-delay: .6s } .crew img:nth-child(4) { animation-delay: .9s } .crew img:nth-child(5) { animation-delay: 1.2s }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-2deg); } }
 .logo { margin: 10px 0 0; line-height: .9; }
 .logo span { display: block; font: 900 64px/1 "Arial Black", Impact, sans-serif; letter-spacing: 2px;
@@ -288,6 +288,77 @@ body.look-modern .locker dt { font-size: 9px; letter-spacing: .3px; line-height:
 .locker.c1 dt { font-size: 9px; line-height: 1.2; overflow: visible; }
 .locker.c1 dd { margin: 0; font-size: 11.5px; line-height: 1.2; }
 .locker.c2 { display: none; }
+
+/* v2.5.1 iPhone fit: overlays respect the notch / Dynamic Island / home indicator (--sa-* are set from JS: env(safe-area-inset-*) or the ?safe= test override)
+   and use the visible height (dvh where supported, else the JS-measured --vh-px) so Safari's toolbars and in-app browser bars never push content off-screen. */
+.overlay { padding: max(16px, var(--sa-t, 0px)) max(16px, var(--sa-r, 0px)) max(16px, var(--sa-b, 0px)) max(16px, var(--sa-l, 0px)); }
+.panel { max-height: calc(var(--vh-px, 100vh) * .92 - var(--sa-t, 0px) * .5 - var(--sa-b, 0px) * .5); }
+@supports (height: 100dvh) { .panel { max-height: calc(100dvh * .92 - var(--sa-t, 0px) * .5 - var(--sa-b, 0px) * .5); } }
+#start .panel { max-height: calc(var(--vh-px, 100vh) * .96 - var(--sa-t, 0px) - var(--sa-b, 0px)); }
+@supports (height: 100dvh) { #start .panel { max-height: calc(100dvh * .96 - var(--sa-t, 0px) - var(--sa-b, 0px)); } }
+.table-note { bottom: calc(18px + var(--sa-b, 0px)); }
+
+/* ---- v3.0 AKCB look (default; ?style=v25 / ?style=classic turn it off). body.look-akcb rides on top of body.look-modern and is set in BOTH
+   modes, so menus and overlays are the calm studio look everywhere. Palette measured from the BEAST renders (akcb-study/ART-DIRECTION.md):
+   studio #cacbd0, mist #dcdde1, bone #e6e3de, ink #1c1a1d, graphite #423f42, cocoa #47291f, camel #a88e78, olive #4b5840,
+   accents brick #99323d / denim #262f5d / mustard #ad903f (deepened to #8a6d24 for text on light). No glow, no neon, flat fields. ---- */
+body.look-akcb { --ink: #e6e3de; --amber: #8a6d24; --olive: #4b5840; --bone: #1c1a1d; --steel: #5d5f66; --hair: rgba(28,26,29,.16);
+  --ak-ink: #1c1a1d; --ak-bone: #e6e3de; --ak-mist: #dcdde1; --ak-studio: #cacbd0; --ak-graphite: #423f42; --ak-cocoa: #47291f; --ak-camel: #a88e78; --ak-brick: #99323d; --ak-mustard: #ad903f; }
+body.look-akcb .overlay { background: rgba(202,203,208,.55); }
+body.look-akcb #start { background: rgba(202,203,208,.9); }
+body.look-akcb.table-3d #start { background: rgba(202,203,208,.34); }
+body.look-akcb .panel, body.look-akcb.table-3d #start .panel { background: linear-gradient(180deg, rgba(240,240,241,.9), rgba(222,223,226,.92)); border: 1px solid rgba(28,26,29,.1); color: var(--ak-ink);
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 18px 44px rgba(28,26,29,.18); }
+body.look-akcb .crew img { filter: drop-shadow(0 7px 6px rgba(28,26,29,.22)); }
+body.look-akcb .logo span { font-weight: 800; letter-spacing: 10px; margin-right: -10px; -webkit-text-fill-color: var(--ak-ink); color: var(--ak-ink); }
+body.look-akcb .logo em { color: var(--ak-graphite); font-weight: 300; }
+body.look-akcb .by { -webkit-text-fill-color: #7d5846; color: #7d5846; }
+body.look-akcb .tag { color: rgba(28,26,29,.7); }
+body.look-akcb .credit { color: rgba(28,26,29,.62); }
+body.look-akcb h2 { color: var(--ak-ink); }
+body.look-akcb button { color: var(--ak-ink); border: 1px solid rgba(28,26,29,.18); background: rgba(255,255,255,.45); }
+body.look-akcb button:hover { border-color: rgba(28,26,29,.4); }
+body.look-akcb button.big, body.look-akcb .table-btn.table3d { color: var(--ak-bone); background: var(--ak-ink); border: 1px solid var(--ak-ink); }
+body.look-akcb .table-btn.school { color: var(--ak-ink); background: rgba(255,255,255,.45); border: 1px solid rgba(28,26,29,.18); }
+body.look-akcb .table-btn.picked, body.look-akcb .table-btn.school.picked { box-shadow: 0 0 0 1.5px var(--ak-ink) inset; }
+body.look-akcb .table-btn.table3d.picked { box-shadow: 0 0 0 2px var(--ak-bone) inset, 0 0 0 1px var(--ak-ink); }
+body.look-akcb .table-btn:focus-visible, body.look-akcb .pl-btn:focus-visible { outline: 1px solid rgba(28,26,29,.45); outline-offset: 2px; }
+body.look-akcb .pl-btn { color: var(--ak-ink); border: 1px solid rgba(28,26,29,.18); background: rgba(255,255,255,.4); }
+body.look-akcb .pl-btn.picked { color: var(--ak-ink); border-color: var(--ak-ink); background: rgba(255,255,255,.85); }
+body.look-akcb .daily, body.look-akcb .locker { border: 1px solid rgba(28,26,29,.12); background: rgba(255,255,255,.4); }
+body.look-akcb .daily .dl, body.look-akcb .dh, body.look-akcb .locker .lk-h { color: var(--ak-brick); }
+body.look-akcb .crown-pill { color: #7d5846; border: 1px solid rgba(125,88,70,.45); background: rgba(255,255,255,.35); }
+body.look-akcb .rival { color: var(--steel); border: 1px solid rgba(93,95,102,.4); }
+body.look-akcb .rival.top { color: #7d5846; border-color: rgba(125,88,70,.5); }
+body.look-akcb .board li { background: rgba(255,255,255,.45); }
+body.look-akcb .board li:nth-child(1) { color: var(--ak-brick); } body.look-akcb .board li:nth-child(3) { color: #7d5846; }
+body.look-akcb .board li.me { background: rgba(173,144,63,.16); outline: 1px solid rgba(138,109,36,.6); }
+body.look-akcb #board-list li:nth-child(1) { box-shadow: inset 2px 0 0 var(--ak-brick); }
+body.look-akcb input#entry-name { border: 1px solid rgba(28,26,29,.35); background: rgba(255,255,255,.8); color: var(--ak-ink); }
+body.look-akcb kbd { background: rgba(255,255,255,.6); border: 1px solid rgba(28,26,29,.16); color: var(--ak-ink); }
+body.look-akcb .bh-sub, body.look-akcb .hero figcaption { color: #7d5846; }
+body.look-akcb .board-head .hero-in, body.look-akcb .hero-side img { filter: drop-shadow(0 10px 10px rgba(28,26,29,.2)); }
+body.look-akcb .snap canvas { box-shadow: 0 6px 16px rgba(28,26,29,.22); }
+body.look-akcb button.share { border-color: rgba(28,26,29,.35); }
+body.look-akcb .locker dl > div + div { border-left: 1px solid rgba(28,26,29,.1); }
+body.look-akcb .hs-note { color: #7d5846; }
+body.look-akcb .table-note { color: var(--ak-ink); background: rgba(240,240,241,.88); border: 1px solid rgba(28,26,29,.12); text-shadow: none; box-shadow: 0 4px 14px rgba(28,26,29,.15); }
+body.look-akcb #hud button { border: 1px solid rgba(28,26,29,.16); background-color: rgba(240,240,241,.86); color: var(--ak-ink); }
+body.look-akcb #hud #btn-mute { border-color: rgba(28,26,29,.22); }
+/* Old School keeps its retro 2D table; the in-game chrome there is the calm ink variant (matches the HUD canvas variant 2) */
+body.look-akcb:not(.table-3d) #hud button { border: 1px solid rgba(230,227,222,.22); background-color: rgba(42,39,42,.88); color: var(--ak-bone); }
+
+/* v3.0: line icons instead of the colour emoji (the glyph text stays for screen readers / tests) */
+body.look-akcb #hud button { font-size: 0 !important; color: transparent; background-repeat: no-repeat; background-position: center; background-size: 52% 52%; }
+body.look-akcb.table-3d #hud #btn-pause { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1a1d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6v12M15 6v12'/%3E%3C/svg%3E"); }
+body.look-akcb.table-3d #hud #btn-mute { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1a1d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E"); }
+body.look-akcb.table-3d #hud #btn-mute.muted { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1a1d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M16 10l4 4M20 10l-4 4'/%3E%3C/svg%3E"); }
+body.look-akcb:not(.table-3d) #hud #btn-pause { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6v12M15 6v12'/%3E%3C/svg%3E"); }
+body.look-akcb:not(.table-3d) #hud #btn-mute { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E"); }
+body.look-akcb:not(.table-3d) #hud #btn-mute.muted { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M16 10l4 4M20 10l-4 4'/%3E%3C/svg%3E"); }
+/* v3.0: the page behind the canvas is the studio too (no black bars beside the table on phones); Old School keeps a dark ink surround */
+html:has(body.look-akcb.table-3d), body.look-akcb.table-3d { background: #cacbd0; }
+html:has(body.look-akcb:not(.table-3d)), body.look-akcb:not(.table-3d) { background: #1c1a1d; }
 </style>
 </head>
 <body>
@@ -309,7 +380,7 @@ body.look-modern .locker dt { font-size: 9px; letter-spacing: .3px; line-height:
 <section id="start" class="overlay hidden">
   <div class="panel">
     <div class="crew">
-      <img data-char="floral" alt="Hypno"><img data-char="hat" alt="Brim"><img data-char="hoodie" alt="Hood"><img data-char="raccoon" alt="Racc">
+      <img data-char="floral" alt="Hypno"><img data-char="hat" alt="Brim"><img data-char="hoodie" alt="Hood"><img data-char="raccoon" alt="Racc"><img data-char="beast" alt="Beast">
     </div>
     <h1 class="logo" aria-label="Beast PinBall by Ogbe"><span>BEAST</span><em>PinBall</em></h1>
     <p class="by">by Ogbe</p>

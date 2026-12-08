@@ -1,5 +1,75 @@
 # Beast PinBall changelog
 
+## v3.0 — 2026-12-08 (AKCB table remake + the new BEAST; includes v2.5.1)
+
+### Release notes
+- **A new look.** The 3D table is rebuilt in the akidcalledbeast style: a calm light-studio cabinet, matte vinyl toy parts, an ink and bone palette taken from the official renders, and a clean gallery-poster backglass. To get the older looks back, use `?style=v25` or `?style=classic`.
+- **Meet the new BEAST.** The real AKCB BEAST vinyl figure (white head, wire glasses with amber AK/CB lenses, camo field jacket, olive shorts, white boots) joins the crew. He is the 5th figure in the menu lineup and on the backglass, and he stands on the table as a small standee just below the right inlane, beside the right flipper, on both the 3D and the Old School tables. He is decorative: he wobbles when the ball rolls past and hops with the others at a party, but he is not a target. The four hit toys and Beast Wake-Up work exactly as before, and he has no collider, so the ball can never get stuck on him. Art by akidcalledbeast.
+- **Fits the iPhone (from v2.5.1).** The whole table fits the iPhone 16 Pro in-app browser (402 x 680 to 760).
+- **Quieter (from v2.5.1).** There is no background music, and the sound effects are softer.
+
+### The new BEAST, technically
+- The cutout is from `akcb-study/new-char/camo-beast.jpg`, made with rembg `birefnet-general`, which was the best of isnet, u2net and birefnet. Edge colours are decontaminated against a reconstructed studio backdrop, so there is no grey halo. Only the semi-transparent edge pixels were touched; the art itself was not redrawn or recoloured. The script is `akcb-study/new-char/work/matte.py`.
+- Files: `camo-beast-cutout-full.png` (504x1213), `camo-beast-shadow-full.png` (with a soft contact shadow), `camo-beast-game-{180,360,720}.png`, and `assets/chars/beast.png` (360 px tall, like the other four). In the game he gets the same contact shadow, pad and small scale as the other toys. The `beast` key in `js/assets-data.js` is the only new one; every other sprite is byte-identical.
+- In the code he is `def.standees` in `js/tables.js`, kept separate from `def.chars`. `tests/v30-beast.mjs` checks him.
+
+## v3.0 PREVIEW notes (the AKCB remake work)
+
+Ogbe felt the 3D table still looked basic. v3.0 is a full visual redesign of the 3D table, built on v2.5.1 (iPhone fit, no music, softer sound effects; also unpushed). The goal is a modern, calm and sophisticated look that follows the A Kid Called Beast (AKCB) art, with no neon and no highlighter colours. The gameplay, physics, shot layout, the eyeball ball, the toys (the real characters, small, art unchanged), the 19-second Void and all sounds are unchanged.
+
+### The study (`akcb-study/`)
+- 56 official BEAST renders plus 14 images from akidcalledbeast.com are in `akcb-study/refs/`. The palette was found with weighted k-means in Lab, with the light studio backdrop separated from the characters (`palette.py`, `palette.json`).
+- `ART-DIRECTION.md` holds the palette, the style traits, the do and avoid rules, and how each colour maps to the 3D materials and lights. `board.png` is the mood board.
+- **Palette:** studio `#cacbd0`, mist `#dcdde1`, bone `#e6e3de`, putty `#c4bdba`, stone `#afa8a5`, ink `#1c1a1d`, graphite `#423f42`, cocoa `#47291f`, cinnamon `#7d5846`, camel `#a88e78` and olive `#4b5840`. The accents (brick `#99323d`, denim `#262f5d` and mustard `#ad903f`) are used only in small amounts.
+
+### What changed
+- **Scene and light.** The table sits in a light grey photo studio, with fog in the same grey. One soft warm-white key light, a cool-grey sky fill and a warm-grey bounce replace the coloured lights. The reflections come from a neutral softbox environment. Bloom and glow are gone: high keeps antialiasing and the film grade, and med renders directly.
+- **Playfield.** A new flat-colour print on the cool grey of the BEAST photo backdrop:
+  - an olive knit quarter circle (like the balaclavas) and a camel quarter circle up top;
+  - a bone stage under the pop bumpers;
+  - a cocoa knit ring around a bone disc holding the painted eye;
+  - a denim quilted "puffer" field behind the flippers, with one brick tab;
+  - a stone shooter lane, with lots of empty space.
+- **Parts** are matte designer vinyl, like the toys:
+  - Bumpers have a putty base, a body in cocoa, olive or ink, and a bone cap. A hit squashes them a little, with no glow.
+  - Slings have an ink body and a bone plate with one small accent chevron.
+  - Flippers are bone with ink rubber, and the neon underglow is gone.
+  - Rails and trim are bone vinyl and posts are ink. The ramps are solid vinyl bands: a bone deck with an ink rail, and a graphite deck with a bone rail.
+  - Drop targets are bone with a denim face. The inserts are flat printed discs and rounded label pills: dim when unlit, full accent colour when lit.
+  - The toys stand on bone pedestals.
+- **Cabinet.** Satin ink-black with tone-on-tone BEAST side panels and graphite speaker grilles. The flasher lamps and the skyline equalizer are gone.
+- **Backglass.** A gallery poster: the ink BEAST wordmark, a graphite PINBALL, a brick rule and "by Ogbe" in cinnamon. The four real characters stand on soft shadows either side of the title. The credit strip reads "art made by akidcalledbeast". The DMD is ink glass with bone and mustard type.
+- **The Void.** A dark studio: ink and graphite, with the Void art as a quiet ink-to-camel duotone and one dim spotlight. The countdown and ring are thin and calm.
+- **HUD and menus.** A light frosted studio band with ink type, and line icons for pause and sound. Menus use light panels with ink buttons. The page around the table is studio grey, so there are no black bars on phones. Sparks and popups use the palette instead of additive neon. The teleport spiral is ink, bone and cocoa.
+- **Old School** keeps its retro 2D table, and its HUD and buttons use the calm ink version of the UI.
+- The older looks are still available: `?style=v25` shows the v2.5 look, `?style=classic` the v2.4 neon look, and `?akcb=0` turns the remake off.
+
+### Checks
+- Look tests: new `tests/v30-akcb.mjs`, 69 checks, all passing on dev and on publish-copy.
+- iPhone fit: `tests/v251-fit.mjs`, 76 checks, all passing. One earlier run timed out while waiting for the table to start and passed on the rerun.
+- Neon-era visual suites (v23 Skyline Equalizer, v18 Neon Sputter on the neon HUD border) now run on `?style=v25`, where the v2.5 look lives. Their checks are unchanged.
+- The AKCB HUD keeps the tilt-warning sputter: its quiet panels dim on "off" frames, checked in both 3D and Old School.
+- 3D soaks, 60 sim-min, on the final code: 1P and 2P both had 0 stuck, 0 ejects, 0 out-of-bounds and 0 errors. The Void was entered and left 39/39 times in each.
+- Void timing: 1P 19.93–20.89 s (40 visits), 2P 19.95–20.90 s (39 visits).
+- fps, WebKit iPhone 13 at dsf 3, interleaved medians of 3: med went from 57.6 (live v2.5) to 60.9, low from 59.9 to 60.1, and 2D from 61.9 to 62.1.
+
+## v2.5.1 PREVIEW — 2026-12-08 (iPhone fit, no music, softer sound effects; shipped in v3.0)
+
+Three fixes from Ogbe's report from his iPhone 16 Pro (402x874). He opens the game from a link in the Grok Bot app, so it runs in an in-app browser whose visible height is smaller than the phone screen (about 680-760 px). Shown to Ogbe as screenshots first.
+
+### 3D table fits every iPhone
+- **Cause.** The 3D camera used a fixed pose that did not frame the 600-wide table: the side walls and the shooter lane were off screen, so everything looked zoomed in and cropped.
+- **Fit-to-table camera.** The camera is now solved from the table's own bounds and the canvas aspect ratio (field of view 46 degrees, a 3% side margin, flippers, apron and the top of the playfield always inside the frame). The solver is plain math, cached per aspect, and picks the tilt and distance itself; the ball-follow sway is smaller so the walls never leave the frame.
+- **Real visible size.** Layout now uses `visualViewport` (when not pinch-zoomed), `env(safe-area-inset-*)` (notch, Dynamic Island, home bar), and `dvh` with a fallback, instead of `innerHeight` / `100vh`. It re-fits on resize, orientation change, visualViewport resize/scroll (Safari toolbar collapse), page show and tab return.
+- **Menus and panels** keep their padding inside the safe insets and never taller than the visible height; the table note sits above the home bar.
+- Checked at 19 phone viewports (iPhone SE, mini, 12/13/14, 14/15 Pro, Pro Max, 16 Pro in-app 680/720/760 and home-screen mode, landscape): `tests/v251-fit.mjs`, 76 checks. Screenshots: `screenshots-v1/40-v251-*`.
+
+### No music, softer sound effects
+- **Music removed.** The background music (live sequencer, its drum / bass / keys / pad / pluck kit and the ambience) is gone, along with the Void's own track. Only sound effects remain; the 🔊 button is now purely a sound-effects mute. The sound set drops from 87 to 71 sounds and the page shrinks by about 330 KB.
+- **On-Beat Bumpers retired.** They needed an audible beat to aim at, so with no music they no longer exist (no bonus, no drum hit, no ON BEAT message). Toy Bop's little dance and the backglass equalizer keep a silent tempo.
+- **Coqui Chorus** is now a short sound effect: six little frog calls answering each other (about 3 seconds, original synthesis), no beat under it. **Milestone Melody** stays: one soft bell note per 100,000 points.
+- **Softer, better balanced.** Every sound was re-mastered: about 1.5 dB lower, gentle top-end roll-off (low-pass plus a -2 dB shelf above 4.5 kHz), eased attacks and a softer 2.5 ms onset, and the loudest moments (stingers, jackpots, Void) pulled down more so nothing pokes out. At runtime the master is 1 dB lower with a gentle air cut and a 3 ms voice fade-in. Net: sound effects are about 2.4 dB quieter on average (1 to 3.2 dB), the loudest moments about 3 dB, and the top end about 3.7 dB softer. iOS audio unlock is unchanged. Checks: `tests/v251-audio.mjs`.
+
 ## v2.5 — 2026-12-08 (modern 3D restyle + four new touches; live)
 
 Released 2026-12-08 with Ogbe's go-ahead. It holds the modern 3D restyle from the 2026-12-07 preview (described below) plus four ideas Ogbe approved on 2026-12-08. All four follow the same quiet modern style, work with `?style=classic` too, and need no new sounds (they reuse the existing, already mastered wink sound). The Void still lasts 19 seconds.
