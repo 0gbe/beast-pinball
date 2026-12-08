@@ -4,7 +4,7 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
-**v2.4** (includes v2.3) has two tables on the title screen: **Old School Table** and **3D Table** (WebGL, lazy-loaded three.js), plus Pass & Play (1 or 2 players). The last table and player-count are remembered. `?2d=1` forces Old School. On the 3D table the flippers default to a satin gunmetal finish; `?flip=brushed` or `?flip=black` overrides it.
+**v2.5** (includes v2.3 and v2.4) has two tables on the title screen: **Old School Table** and **3D Table** (WebGL, lazy-loaded three.js), plus Pass & Play (1 or 2 players). The last table and player-count are remembered. `?2d=1` forces Old School. On the 3D table the flippers default to a satin gunmetal finish; `?flip=brushed` or `?flip=black` overrides it. The 3D table has a modern, restrained look (`?style=classic` brings back the original neon). Small extras: the eyeball glances at the lit skill-shot lane, the table glows gold after The Void, a Stats Locker card on the title screen, and a Hide and Seek game with the crew toys.
 
 * Static site, no build step. All paths are relative (works from the `/beast-pinball/` sub-path).
 * Character sprites and the original sound set (Opus + MP3) are embedded as data URIs inside `js/beast-pinball.js`, so most of the repo is text-only. `js/three.min.js` is the vendored three.js r160 used only after 3D Table is picked.

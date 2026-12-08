@@ -1,5 +1,36 @@
 # Beast PinBall changelog
 
+## v2.5 — 2026-12-08 (modern 3D restyle + four new touches; live)
+
+Released 2026-12-08 with Ogbe's go-ahead. It holds the modern 3D restyle from the 2026-12-07 preview (described below) plus four ideas Ogbe approved on 2026-12-08. All four follow the same quiet modern style, work with `?style=classic` too, and need no new sounds (they reuse the existing, already mastered wink sound). The Void still lasts 19 seconds.
+
+### New in v2.5
+- **Skill Shot Peek.** While the ball rests on the plunger at the start of a ball, the eyeball glances up at the lit E-Y-E skill-shot lane every few seconds and blinks, hinting where to aim. Old School: you see the ball itself look up the lane and blink. 3D: the waiting ball sits below the camera's view of the table, so the backglass display mirrors it with a small eyeball, E-Y-E with the lit letter in amber, and the line "PLUNGE FOR SKILL SHOT". The lit lane on the table blinks with the eye, and the 3D ball turns to face you and closes its lids for the blink. Everything lets go the moment you plunge.
+- **Golden Afterglow.** Coming back from The Void, every insert on the table glows soft gold, and in 3D the key and fill lights warm slightly. Over about 4.5 seconds it all eases back to normal. It is a gentle tint, not a flash. Works on Old School and on both 3D styles.
+- **Stats Locker.** A small card at the bottom of the title screen keeps your lifetime totals on this device: games, Void trips, Beast Parties, best combo and TAGGED. The numbers are saved in your browser (localStorage) and survive reloads, and bad saved data simply resets the card. It matches the modern menu (thin hairline card, amber heading, sans numbers) and the classic menu.
+- **Hide and Seek.** Leave the title screen idle for about 7 seconds and the eyeball hides behind one of the four crew toys (the real AKCB characters, still small), peeking out over a head or past a shoulder now and then. Tap that toy and it gives a little wink, the eyeball winks back, and your next game starts with a **25,000-point head start**. In Pass & Play both players get it. You get one head start at a time, it doesn't stack, and it is used up by the next game.
+
+### Checks
+- New test `tests/v25b-features.mjs`: each feature on modern 3D, classic 3D and Old School, including iPhone-size menus, 2-player, the head start being used up, and no console errors.
+- fps (WebKit, iPhone 13, 3 interleaved runs, medians), soaks (3D 1P and 2P) and the full test matrix were rerun for the release. The numbers are in NOTES.md.
+
+## v2.5 PREVIEW — 2026-12-07 (shipped in v2.5 on 2026-12-08)
+
+A modern restyle of the **3D table**, approved by Ogbe at 9:50 PM AST on 2026-12-07, together with the three upgrades from the 9:48 PM brief: Glass Inserts, Wet Eyeball Sheen and Film Grade. **Old School (2D) is unchanged** (pixel-identical to v2.4 in the frozen-day check). Every element can be compared on its own: `?style=classic` brings back the v2.4 3D look; `?pal=0 ?mat=0 ?light=0 ?print=0 ?hud=0 ?glass=0 ?sheen=0 ?grade=0` each turn off one element; `BP.R3.setLook(name, on)` switches one at runtime.
+
+### 3D table only
+- **Curated palette.** Three colours from the AKCB art: deep ink navy, warm amber (the lenses and the eye rim) and olive (the camo), with bone and steel as neutrals. A single pass at table build maps every neon colour onto the palette and cuts glow back so light is an accent: bumper caps, sling art, flipper underglow, cabinet lamps, the skyline windows, flasher colours, the Graffiti Tag letters.
+- **Premium materials.** Brushed aluminium rails and trim (anisotropic brushed roughness on high), frosted acrylic ramps and covers, satin black cabinet panels and side art, matte rubber.
+- **Soft architectural lighting.** One soft warm overhead key light and a neutral sky fill replace the coloured tube lights; a baked ambient-occlusion overlay (same cost as the old neon pool overlay) grounds the bumpers, toys and slings and darkens the edges.
+- **Art-print playfield.** The main table reads like a large illustrated AKCB print: ink paper with fine grain, a big amber disc holding the painted eye from the original playfield art, an olive field and disc, a duotone print of the real AKCB figure, thin quiet lane lines and lots of negative space, with a small "ART MADE BY AKIDCALLEDBEAST" signature by the apron. Matte paper with a clear coat on high. The Void uses the original Void art as an ink/amber duotone. Existing akidcalledbeast art only; the toys on the table stay small and are the real characters.
+- **Minimal modern HUD.** Clean sans-serif type, 1-pixel hairlines and frosted-glass panels for the 3D HUD, popups, the challenge chip and The Void countdown; the backbox DMD is bone and amber type on ink glass; the backglass is re-set in quiet type ("BEAST / PINBALL / by Ogbe", the art credit on its own strip). The title menu and the in-game overlays take the same look when the 3D table is picked; with Old School picked they stay as they were.
+- **Glass Inserts.** Every insert is a domed piece of coloured glass: the label and a fresnel-ring base sit under the dome (parallax as the camera moves), the overhead softbox and a clear-coat highlight reflect in the glass, and a thin bezel seats it in the playfield. Unlit they look like dim coloured glass; lit, a lamp hotspot glows and blooms. One shared shader, no extra draw calls.
+- **Wet Eyeball Sheen.** A wet clear coat on the eyeball (clearcoat on high, glossier standard material on med/low), a clear cornea over the iris, a soft highlight that stays toward the light while the eye rolls, and a soft contact shadow that moves with the ball (fades on ramps). The metal rails pick up a faint fresnel reflection of the palette (amber one side, steel the other): the env map does most of it on high, a cheap fake on med/low.
+- **Film Grade.** In the final post pass, in the correct order: ACES tone map, then a gentle desaturation with warm highlights and cool shadows, then the sRGB encode, then a light vignette and fine animated grain. Low (no post pass) gets a static CSS vignette. `?grade=0` turns it off.
+- **Fix: the 3D eyeball shows its iris.** The iris and pupil were small spheres buried inside the white of the ball, so the 3D eyeball never showed them. They are now thin caps on the surface that turn with the gaze, with a dark limbal ring; open lids no longer draw a thin ring around the ball.
+
+The game must never get stuck. The Void still lasts 19 seconds on both tables. "by Ogbe" is the game credit; the art is "made by akidcalledbeast". No new sounds.
+
 ## v2.4 — 2026-12-07 (includes v2.3; gunmetal flippers are the 3D default)
 
 Released 2026-12-07 after Ogbe approved going live ("Put v2.3 + v2.4 live with gunmetal flippers."). Built on 2026-12-06 from ideas Ogbe approved (Milestone Melody, Pass & Play, Coqui Chorus from 12/5; Starstruck Pupil, Weekly Crown, Toy Bop from 12/6). Includes the v2.3 features (Graffiti Tag, Skyline Equalizer, premium 3D flippers). Satin **gunmetal** is the default 3D flipper finish; `?flip=brushed` or `?flip=black` still overrides it, as does `BP.R3.setFlipperFinish(name)`. Previous live tree: `backup-v2.2-live/`. Preview/publish trees: `backup-v2.3-preview/`, `backup-v2.4-live/`.
