@@ -1584,8 +1584,33 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   // ---------- street-art HUD (@akidcalledbeast style; replaces the orange dot-matrix look) ----------
   // game.js still drives the 128x32 G.dmd buffer (tests read it) and publishes what to show in G.hud; only this is drawn.
   const HUD_FONT = '"Arial Black", "Helvetica Neue", "Segoe UI", system-ui, sans-serif', VIOLET = '#7B2CFF';
+  // v2.5 minimal modern HUD (3D table only; Old School keeps the street-art HUD): clean sans, hairlines, frosted panels, the palette
+  const MOD = () => !!(BP.R3 && BP.R3.active && BP.R3.look && BP.R3.look.hud);
+  const MSANS = '"Helvetica Neue", Helvetica, "Segoe UI", system-ui, Arial, sans-serif';
+  const MP = { ink: '#121a2a', bone: '#ece6da', amber: '#d8a25a', olive: '#a3ad7c', steel: '#9fb2c6', dim: 'rgba(236,230,218,0.5)' };
+  function mcol(c) { // street-art neon -> palette
+    if (!c) return MP.bone; const k = String(c).toLowerCase();
+    if (k === String(NEON.lime).toLowerCase() || k === '#ffffff' || k === '#fff') return MP.bone;
+    if (k === String(NEON.cyan).toLowerCase() || k === String(VIOLET).toLowerCase() || k === String(NEON.violet || '').toLowerCase()) return MP.steel;
+    if (k === String(NEON.mag).toLowerCase() || k === String(NEON.gold).toLowerCase() || k === '#ffd23a' || k === '#ffe27a') return MP.amber;
+    if (k === '#3dff9e') return MP.olive;
+    if (/^rgba\(255,\s*255,\s*255/.test(k)) return MP.dim;
+    return c;
+  }
+  R.mcol = mcol; R.MOD = MOD;
+  function mpanel(x, X, Y, W, H, r, line, alpha) { // frosted glass panel with a 1px hairline
+    rrect(x, X, Y, W, H, r); const g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, 'rgba(38,46,64,' + (alpha || 0.78) + ')'); g.addColorStop(1, 'rgba(16,21,32,' + (alpha || 0.78) + ')'); x.fillStyle = g; x.fill();
+    x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(X, Y, W, Math.max(1, H * 0.42)); x.restore();
+    x.strokeStyle = line || 'rgba(236,230,218,0.22)'; x.lineWidth = 1; rrect(x, X + 0.5, Y + 0.5, W - 1, H - 1, r); x.stroke();
+  }
   const BOX = { x: 14, y: 10, w: 502, h: 82 }, ROW = { y: 100, h: 36 }, PL = { x: 14, w: 178 }, PC = { x: 202, w: 126 }, PR = { x: 338, w: 178 };
   function hudBack() {
+    if (MOD()) return sprite('hudback5', LW, DMD_H, 0, 0, (x, sc) => {
+      const bz = x.createLinearGradient(0, 0, 0, DMD_H); bz.addColorStop(0, '#151c2b'); bz.addColorStop(1, '#0b0f17'); x.fillStyle = bz; x.fillRect(0, 0, LW, DMD_H);
+      mpanel(x, 524, 6, 64, 141, 12, 'rgba(236,230,218,0.18)', 0.6);
+      if (!(R.hudBtnBottom > 127)) { x.font = `500 7px ${MSANS}`; x.textAlign = 'center'; x.fillStyle = MP.dim; x.fillText('BEAST', 556, 135); x.fillText('PINBALL', 556, 144); }
+      const st = x.createLinearGradient(0, 0, LW, 0); st.addColorStop(0, 'rgba(216,162,90,0)'); st.addColorStop(0.5, 'rgba(216,162,90,0.55)'); st.addColorStop(1, 'rgba(216,162,90,0)'); x.fillStyle = st; x.fillRect(0, DMD_H - 1, LW, 1);
+    });
     return sprite('hudback', LW, DMD_H, 0, 0, (x, sc) => {
       const bz = x.createLinearGradient(0, 0, 0, DMD_H); bz.addColorStop(0, '#141824'); bz.addColorStop(1, '#07080d'); x.fillStyle = bz; x.fillRect(0, 0, LW, DMD_H);
       x.fillStyle = devPattern(x, noiseTile(29, 128, r => [r() < 0.5 ? 255 : 0, r() * 16]), sc); x.fillRect(0, 0, LW, DMD_H);
@@ -1597,6 +1622,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     });
   }
   function htext(x, sc, s, cx, cy, px, o = {}) {
+    if (MOD()) { s = String(s); const big = px >= 30, fp = Math.round(px * (big ? 0.86 : 0.8)); x.font = `${big ? 300 : 500} ${fp}px ${MSANS}`;
+      const sp = big ? 0 : Math.max(0.6, fp * 0.12); if (x.letterSpacing !== undefined) x.letterSpacing = sp + 'px';
+      const w = x.measureText(s).width, k = o.maxW && w > o.maxW ? o.maxW / w : 1;
+      x.save(); x.translate(cx, cy); x.scale(k, 1); x.textAlign = o.align || 'center'; x.textBaseline = 'middle'; x.fillStyle = mcol(o.fill || '#ffffff'); x.fillText(s, 0, 0); x.restore();
+      if (x.letterSpacing !== undefined) x.letterSpacing = '0px'; return; }
     s = String(s); x.font = `italic 900 ${px}px ${HUD_FONT}`;
     const w = x.measureText(s).width, k = o.maxW && w > o.maxW ? o.maxW / w : 1;
     x.save(); x.translate(cx, cy); x.scale(k, 1); x.textAlign = o.align || 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
@@ -1606,11 +1636,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   }
   function slant(x, X, Y, W, H) { const k = H * 0.24; x.beginPath(); x.moveTo(X + k + 6, Y); x.lineTo(X + W, Y); x.lineTo(X + W - k, Y + H); x.lineTo(X, Y + H); x.lineTo(X + 0.6 * k, Y + 0.45 * H); x.closePath(); }
   function hpill(x, sc, P, col, fill) {
+    if (MOD()) { const on = fill && /0\.[5-9]/.test(String(fill)); mpanel(x, P.x + 4, ROW.y + 2, P.w - 8, ROW.h - 4, 8, on ? 'rgba(216,162,90,0.75)' : 'rgba(236,230,218,0.2)'); if (on) { x.fillStyle = 'rgba(216,162,90,0.16)'; rrect(x, P.x + 4, ROW.y + 2, P.w - 8, ROW.h - 4, 8); x.fill(); }
+      x.fillStyle = mcol(col); x.globalAlpha = 0.9; x.fillRect(P.x + 16, ROW.y + ROW.h - 4, 14, 1); x.globalAlpha = 1; return; }
     slant(x, P.x, ROW.y, P.w, ROW.h); x.fillStyle = fill || 'rgba(9,11,17,0.9)'; x.fill();
     x.save(); x.globalAlpha = R.neon; x.shadowColor = col; x.shadowBlur = 9 * sc * R.neon; x.strokeStyle = col; x.lineWidth = 3; x.lineJoin = 'round'; x.stroke(); x.restore();
     x.strokeStyle = 'rgba(255,255,255,0.45)'; x.lineWidth = 0.8; x.stroke();
   }
   function hbox(x, sc, col) {
+    if (MOD()) { mpanel(x, BOX.x, BOX.y, BOX.w, BOX.h, 14); x.fillStyle = mcol(col); x.globalAlpha = 0.85; x.fillRect(BOX.x + BOX.w / 2 - 18, BOX.y + BOX.h - 7, 36, 1); x.globalAlpha = 1; return; }
     rrect(x, BOX.x, BOX.y, BOX.w, BOX.h, 10); x.fillStyle = 'rgba(9,11,17,0.84)'; x.fill();
     x.save(); x.globalAlpha = R.neon; x.shadowColor = col; x.shadowBlur = 12 * sc * R.neon; x.strokeStyle = col; x.lineWidth = 3.5; x.stroke(); x.restore();
     x.strokeStyle = 'rgba(255,255,255,0.5)'; x.lineWidth = 0.8; x.stroke();
@@ -1619,6 +1652,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     x.save(); x.translate(BOX.x + BOX.w - 24, BOX.y + 18); x.rotate(0.2); crown(x, 0, 0, 17, NEON.lime, 1); x.restore();
   }
   function brushTag(x, X, Y, W, H, col, seed) { // tilted brush-stroke banner
+    if (MOD()) { x.fillStyle = 'rgba(216,162,90,0.1)'; rrect(x, X + 20, Y + 4, W - 40, H - 8, 8); x.fill(); return; } // modern: a faint amber wash, no brush
     const r = rng(seed); x.save(); x.translate(X + W / 2, Y + H / 2); x.rotate(-0.035); x.beginPath(); const n = 18;
     for (let i = 0; i <= n; i++) x.lineTo(-W / 2 + W * i / n, -H / 2 + (r() - 0.5) * 5);
     for (let j = 0; j <= 5; j++) x.lineTo(W / 2 + r() * 10 - (j % 2) * 8, -H / 2 + H * j / 5);
@@ -1677,7 +1711,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function drawHUD(ctx, G) {
     blit(ctx, hudBack(), 0, 0);
     const h = G.hud || { kind: 'none' }; if (h.kind === 'play') R.lastPlay = h;
-    const key = R.neon + JSON.stringify(h.kind === 'msg' ? [h.big, h.small, h.flash, R.lastPlay && G.mode === 'play' && G.tableName === 'main' ? [R.lastPlay.bt, R.lastPlay.right, R.lastPlay.mb, R.lastPlay.x2, R.lastPlay.x2on, R.lastPlay.tgt] : 0] : h);
+    const key = R.neon + (MOD() ? 'M' : '') + JSON.stringify(h.kind === 'msg' ? [h.big, h.small, h.flash, R.lastPlay && G.mode === 'play' && G.tableName === 'main' ? [R.lastPlay.bt, R.lastPlay.right, R.lastPlay.mb, R.lastPlay.x2, R.lastPlay.x2on, R.lastPlay.tgt] : 0] : h);
     if (!R.hudC || R.hudKey !== key) {
       const sc = R.s * R.dpr; if (!R.hudC) R.hudC = mkCanvas(LW * sc, DMD_H * sc);
       const x = R.hudC.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, R.hudC.width, R.hudC.height); x.scale(R.hudC.width / LW, R.hudC.height / DMD_H);
@@ -1686,6 +1720,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     ctx.drawImage(R.hudC, 0, 0, LW, DMD_H);
     if (h.kind === 'bonus') { // live pulsing countdown
       const t = G.clock, hot = h.left <= 5, pulse = 1 + 0.1 * Math.max(0, Math.cos((G.bonusLeft % 1) * TAU)) * (hot ? 1.6 : 0.6);
+      if (MOD()) { // modern: restrained - no pulse scaling, amber digits, quiet label (still 1 Hz blink in the last 5 s)
+        ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `300 24px ${MSANS}`; ctx.fillStyle = hot && Math.floor(t * 2) % 2 ? MP.bone : MP.amber; ctx.fillText(String(h.left), PR.x + PR.w / 2 - 10, ROW.y + ROW.h / 2 + 1);
+        ctx.font = `500 9px ${MSANS}`; ctx.fillStyle = MP.dim; ctx.fillText('SEC', PR.x + PR.w / 2 + 20, ROW.y + ROW.h / 2 + 3); ctx.restore(); return; }
       ctx.save(); ctx.translate(PR.x + PR.w / 2 - 8, ROW.y + ROW.h / 2 + 1); ctx.scale(pulse, pulse);
       ctx.font = `italic 900 26px ${HUD_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = '#04050a';
       const s = String(h.left); ctx.strokeText(s, 0, 0); ctx.fillStyle = hot && Math.floor(t * 4) % 2 ? '#ff3d6e' : NEON.lime; ctx.fillText(s, 0, 0); ctx.restore();
@@ -1961,6 +1998,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     if (nl < 1) ctx.globalAlpha = nl;
     const ins = G.inserts[which]; for (let i = 0; i < ins.length; i++) if (ins[i].lit(t)) drawInsertLit(ctx, which + i, ins[i]);
     ctx.globalAlpha = 1;
+    const ag = !bonus && G.afterglow ? G.afterglow() : 0;
+    if (ag > 0.002) { // v2.5 Golden Afterglow (Old School): every insert breathes a soft gold that fades back after The Void
+      ctx.globalCompositeOperation = 'lighter'; const gg = glow('#f0c879', 48, 0.85);
+      for (let i = 0; i < ins.length; i++) { const [w, h] = insertSize(ins[i]), gr = Math.max(w, h) * 1.1 + 6; ctx.globalAlpha = ag * (ins[i].lit(t) ? 0.22 : 0.42); blit(ctx, gg, ins[i].x, ins[i].y, gr / 48); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     if (!bonus && G.tag && G.tag.n > 0) drawTag(ctx, G, G.clock);
     if (G.sputterUntil > t) neonSputter(ctx, nl, bonus);
     // Heartbeat Drain: dim red pulse along the table edges
@@ -2070,20 +2113,24 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let i = R.particles.length - 1; i >= 0; i--) { const p = R.particles[i]; p.life -= dt; if (p.life <= 0) { R.particles.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.fill(); }
     ctx.restore();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 20px "Arial Black", Arial, sans-serif';
+    const mod = MOD();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = mod ? `600 17px ${MSANS}` : '900 20px "Arial Black", Arial, sans-serif';
+    if (mod) for (let i = R.popups.length - 1; i >= 0; i--) { const p = R.popups[i]; p.life -= dt; if (p.life <= 0) { R.popups.splice(i, 1); continue; } p.y -= dt * 40; const a = Math.min(1, p.life * 2.2); ctx.globalAlpha = a; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,11,18,0.7)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = mcol(p.col); ctx.fillText(p.text, p.x, p.y); }
     for (let i = R.popups.length - 1; i >= 0; i--) { const p = R.popups[i]; p.life -= dt; if (p.life <= 0) { R.popups.splice(i, 1); continue; } p.y -= dt * 52; const a = Math.min(1, p.life * 2.2), sc = 0.85 + 0.25 * Math.min(1, (p.max || 1.1) - p.life); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sc, sc); ctx.globalAlpha = a; ctx.shadowColor = p.col; ctx.shadowBlur = 12; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.col; ctx.fillText(p.text, 0, 0); ctx.restore(); }
     ctx.globalAlpha = 1;
     // Daily Challenge progress line (right apron, main table only) in a chunky HUD pill
     if (!bonus && G.mode === 'play' && G.challengeLine) {
       const line = G.challengeLine(), done = G.ch && G.ch.done;
       ctx.save(); ctx.textAlign = 'right'; ctx.font = 'bold 11px Arial, sans-serif';
+      if (mod) { ctx.font = `500 10px ${MSANS}`; const tw = ctx.measureText(line).width; mpanel(ctx, 530 - tw - 9, 962, tw + 18, 18, 9, done ? 'rgba(163,173,124,0.8)' : 'rgba(216,162,90,0.6)'); ctx.fillStyle = done ? MP.olive : MP.bone; ctx.fillText(line, 530, 971.5); ctx.restore(); }
+      else {
       const tw = ctx.measureText(line).width; ctx.fillStyle = 'rgba(6,8,13,0.88)'; rrect(ctx, 530 - tw - 8, 963, tw + 16, 17, 5); ctx.fill();
       ctx.strokeStyle = done ? '#3dff9e' : NEON.lime; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = done ? 'rgba(61,255,158,0.95)' : 'rgba(255,214,70,0.95)'; ctx.fillText(line, 530, 975.5); ctx.restore();
+      ctx.fillStyle = done ? 'rgba(61,255,158,0.95)' : 'rgba(255,214,70,0.95)'; ctx.fillText(line, 530, 975.5); ctx.restore(); }
     }
     // bonus table countdown (sits between the two bottom golden eyes, label below them)
     if (bonus && G.bonusLeft > 0) {
-      const s = Math.ceil(G.bonusLeft); ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 64px "Arial Black", Impact, sans-serif';
+      const s = Math.ceil(G.bonusLeft); ctx.save(); ctx.textAlign = 'center'; ctx.font = mod ? `200 60px ${MSANS}` : '900 64px "Arial Black", Impact, sans-serif';
       ctx.globalAlpha = 0.9; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(s, 280, 646); ctx.fillStyle = s <= 10 && Math.floor(t * 4) % 2 ? '#ff3d6e' : '#ffd23a'; ctx.fillText(s, 280, 646);
       ctx.font = '900 12px Arial'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText('SECONDS LEFT IN THE VOID', 280, 672); ctx.fillStyle = '#fff'; ctx.fillText('SECONDS LEFT IN THE VOID', 280, 672); ctx.restore();
       // ring timer
@@ -2123,6 +2170,22 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     med:  { pr: 1.15, prMin: 1.0, aa: true, shadows: false, shadowSize: 512, bumpSeg: 14, ballSeg: 16, particles: 0.6, rain: 280, bloom: true, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false },
     low:  { pr: 1, prMin: 0.9, aa: false, shadows: false, shadowSize: 256, bumpSeg: 10, ballSeg: 12, particles: 0.35, rain: 140, bloom: false, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false }
   };
+
+  // v2.5 modern 3D look. Each piece can be switched off for before/after comparisons: ?style=classic (= the v2.4 look) or
+  // ?pal=0 ?mat=0 ?light=0 ?print=0 ?hud=0 ?glass=0 ?sheen=0 ?grade=0. BP.R3.setLook(key, on) changes it at runtime (the table rebuilds).
+  const LOOK = (() => { let u; try { u = new URLSearchParams(location.search); } catch (e) { u = new URLSearchParams(''); }
+    const classic = u.get('style') === 'classic', f = k => !classic && u.get(k) !== '0';
+    return { pal: f('pal'), mat: f('mat'), light: f('light'), print: f('print'), hud: f('hud'), glass: f('glass'), sheen: f('sheen'), grade: f('grade') }; })();
+  // curated palette pulled from the AKCB art: deep ink navy, warm amber (the lenses / eye rim), olive (the camo), with bone and steel neutrals
+  const PAL = { ink: 0x121a2a, ink2: 0x1d2840, amber: 0xd8a25a, olive: 0x8c9668, bone: 0xece6da, steel: 0x7c8ea3 };
+  const _hsl = {};
+  function palColor(c, dim) { // remaps a saturated (neon) colour in place onto the palette, keeping its rough brightness
+    if (!c || !c.getHSL) return c; c.getHSL(_hsl);
+    if (_hsl.s < 0.28 || _hsl.l < 0.04) { if (_hsl.l < 0.16) c.setHSL(0.62, Math.min(_hsl.s, 0.22), _hsl.l); return c; } // near-blacks lean to ink
+    const h = _hsl.h, t = (h >= 0.17 && h < 0.42) ? PAL.olive : (h >= 0.42 && h < 0.86) ? PAL.steel : PAL.amber;
+    const k = Math.max(0.45, Math.min(1.35, _hsl.l / 0.5)) * (dim || 1); return c.setHex(t).multiplyScalar(k);
+  }
+  function palHex(hex, dim) { return palColor(new THREE.Color(hex), dim).getHex(); }
 
   function hasWebGL() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')); }
@@ -2361,6 +2424,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   }
 
   function makePlayfield(name, q) {
+    if (LOOK.print) { const pm = makePrintPlayfield(name, q); if (pm) return pm; }
     const g = new THREE.PlaneGeometry(600, 1000);
     // plane is XY; rotate to XZ
     const key = name === 'bonus' ? 'pfvoid' : 'pfmain';
@@ -2381,8 +2445,81 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     return mesh;
   }
 
+  // v2.5 art-print playfield: the table laid out like a large illustrated AKCB print. Matte paper (ink navy) with fine grain, a few bold
+  // graphic shapes and lots of negative space; a duotone print of the real AKCB figure and the painted eye from the original playfield art.
+  // Only existing akidcalledbeast art is used. Painted once into a canvas (no per-frame cost); clear coat on high.
+  const printCache = {};
+  function duotone(im, w, h, dark, light, gamma) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+    let d; try { d = x.getImageData(0, 0, w, h); } catch (e) { return c; }
+    const A = dark, B = light, px = d.data;
+    for (let i = 0; i < px.length; i += 4) { const l = Math.pow((px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11) / 255, gamma || 1); px[i] = A[0] + (B[0] - A[0]) * l; px[i + 1] = A[1] + (B[1] - A[1]) * l; px[i + 2] = A[2] + (B[2] - A[2]) * l; }
+    x.putImageData(d, 0, 0); return c;
+  }
+  function paperGrain(x, W, H, amt) {
+    const t = document.createElement('canvas'); t.width = t.height = 128; const tx = t.getContext('2d'), d = tx.createImageData(128, 128); let sd = 17;
+    for (let i = 0; i < d.data.length; i += 4) { sd = (sd * 16807) % 2147483647; const v = (sd / 2147483647) < 0.5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = ((sd >> 8) % 255) * amt; }
+    tx.putImageData(d, 0, 0); x.save(); x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, W, H); x.restore();
+  }
+  let figLoad = null;
+  function needFigure() { // the camo figure is embedded in BEAST_ASSETS but not preloaded; load it once and repaint any print already made
+    const imgs = (BP.R && BP.R.imgs) || {}; if (imgs.camo || figLoad) return;
+    const src = window.BEAST_ASSETS && window.BEAST_ASSETS.camo; if (!src) return;
+    figLoad = new Image(); figLoad.onload = () => { if (BP.R && BP.R.imgs) BP.R.imgs.camo = figLoad; for (const k of Object.keys(printCache)) { const [n, qq] = k.split(':'); const t = printCache[k]; t.image = paintPrintCanvas(n, qq === 'h' ? 'high' : 'med'); t.needsUpdate = true; } }; figLoad.src = src;
+  }
+  function paintPrint(name, q) {
+    const key = name + ':' + (q === 'high' ? 'h' : 'm'); if (printCache[key]) return printCache[key];
+    if (name !== 'bonus') needFigure();
+    const tex = new THREE.CanvasTexture(paintPrintCanvas(name, q)); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = q === 'high' ? 8 : 2;
+    return (printCache[key] = tex);
+  }
+  function paintPrintCanvas(name, q) {
+    const imgs = (BP.R && BP.R.imgs) || {}, W = q === 'high' ? 1200 : 720, H = Math.round(W * 1000 / 600), S = W / 600;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const INK = '#121a2a', INK2 = '#1b2640', AMBER = '#d8a25a', OLIVE = '#8c9668', BONE = '#ece6da';
+    if (name === 'bonus') { // The Void: the original art as a cool ink duotone with amber highlights
+      const im = imgs.pfvoid; x.fillStyle = INK; x.fillRect(0, 0, W, H);
+      if (im) { x.drawImage(duotone(im, Math.min(600, W), Math.round(Math.min(600, W) * 1000 / 600), [12, 16, 28], [216, 170, 110], 1.35), 0, 0, W, H); }
+      paperGrain(x, W, H, 0.05);
+    } else {
+      x.fillStyle = INK; x.fillRect(0, 0, W, H);
+      const vg = x.createRadialGradient(W * 0.5, H * 0.55, 0, W * 0.5, H * 0.55, H * 0.65); vg.addColorStop(0, '#1a2338'); vg.addColorStop(1, INK); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+      // bold shapes: a large olive field top-left, a warm amber sun behind the eye, a thin bone ring
+      x.save(); x.globalAlpha = 0.85; x.fillStyle = INK2; x.beginPath(); x.moveTo(0, 0); x.lineTo(W * 0.78, 0); x.lineTo(0, H * 0.52); x.closePath(); x.fill(); x.restore();
+      x.save(); x.globalAlpha = 0.34; x.fillStyle = OLIVE; x.beginPath(); x.moveTo(0, H * 0.06); x.lineTo(W * 0.58, 0); x.lineTo(W * 0.64, 0); x.lineTo(0, H * 0.39); x.closePath(); x.fill(); x.restore();
+      x.save(); x.globalAlpha = 0.9; const sun = x.createRadialGradient(BE.x * S, BE.y * S, 0, BE.x * S, BE.y * S, 190 * S); sun.addColorStop(0, '#e3b06a'); sun.addColorStop(0.62, AMBER); sun.addColorStop(0.63, 'rgba(216,162,90,0)'); x.fillStyle = sun; x.beginPath(); x.arc(BE.x * S, BE.y * S, 118 * S, 0, TAU); x.fill(); x.restore();
+      x.strokeStyle = 'rgba(236,230,218,0.55)'; x.lineWidth = 1.4 * S; x.beginPath(); x.arc(BE.x * S, BE.y * S, 136 * S, 0, TAU); x.stroke();
+      x.strokeStyle = 'rgba(236,230,218,0.22)'; x.lineWidth = 1 * S; x.beginPath(); x.arc(BE.x * S, BE.y * S, 150 * S, 0, TAU); x.stroke();
+      // duotone print of the real AKCB figure (existing art), ink -> bone, sitting in the upper field
+      x.save(); x.globalAlpha = 0.5; x.fillStyle = OLIVE; x.beginPath(); x.arc(418 * S, 236 * S, 122 * S, 0, TAU); x.fill(); x.restore(); // olive disc behind the figure: a second bold shape
+      const fig = imgs.camo; if (fig) { const fh = 420 * S, fw = fh * fig.width / fig.height, d = duotone(fig, Math.round(fw), Math.round(fh), [27, 38, 64], [236, 230, 218], 1.1); x.save(); x.globalAlpha = 0.62; x.drawImage(d, 300 * S - fw / 2 + 110 * S, 60 * S, fw, fh); x.restore(); }
+      // the painted eye from the original playfield art, cut out round and set into the sun
+      const pf = imgs.pfmain; if (pf) { const k = pf.width / 600, ew = 190, eh = 104; x.save(); x.beginPath(); x.ellipse(BE.x * S, BE.y * S, ew / 2 * S, eh / 2 * S, 0, 0, TAU); x.clip(); x.drawImage(pf, (BE.x - ew / 2) * k, (BE.y - eh / 2) * k, ew * k, eh * k, (BE.x - ew / 2) * S, (BE.y - eh / 2) * S, ew * S, eh * S); x.restore(); }
+      // thin structure lines (a nod to the street lanes), very quiet
+      x.strokeStyle = 'rgba(236,230,218,0.12)'; x.lineWidth = 1.2 * S; [[130, 140, 940], [455, 140, 940]].forEach(([lx, y0, y1]) => { x.beginPath(); x.moveTo(lx * S, y0 * S); x.lineTo(lx * S, y1 * S); x.stroke(); });
+      x.strokeStyle = 'rgba(216,162,90,0.5)'; x.lineWidth = 2 * S; [[40], [560]].forEach(([lx]) => { x.beginPath(); x.moveTo(lx * S, 60 * S); x.lineTo(lx * S, 990 * S); x.stroke(); });
+      // print signature + edition mark, small, near the apron
+      x.fillStyle = 'rgba(236,230,218,0.62)'; x.textAlign = 'center'; x.font = `600 ${9 * S}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      if (x.letterSpacing !== undefined) x.letterSpacing = (2.2 * S) + 'px'; x.fillText('ART MADE BY AKIDCALLEDBEAST', 300 * S, 984 * S); if (x.letterSpacing !== undefined) x.letterSpacing = '0px';
+      paperGrain(x, W, H, 0.06);
+    }
+    return c;
+  }
+  function makePrintPlayfield(name, q) {
+    if (!BP.R || !BP.R.imgs || !BP.R.imgs[name === 'bonus' ? 'pfvoid' : 'pfmain']) return null;
+    const map = paintPrint(name, q), rec = QSET[q] || QSET.med;
+    const mat = q === 'high'
+      ? new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.66, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.16, envMapIntensity: 0.55, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.07, aoMap: rec.ao ? makeAoMap() : null, aoMapIntensity: rec.ao ? 0.3 : 0 })
+      : new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.58, metalness: 0, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });
+    mat.userData.noPal = true;
+    const g = new THREE.PlaneGeometry(600, 1000); if (rec.ao) g.setAttribute('uv2', g.attributes.uv);
+    const mesh = new THREE.Mesh(g, mat); mesh.rotation.x = -Math.PI / 2; mesh.position.set(300, 0.2, 500); mesh.receiveShadow = q !== 'low';
+    mesh.name = 'playfield'; mesh.userData.print = true; mesh.userData.noPal = true; return mesh;
+  }
+
   // v2.2: baked neon pools + wet streak reflections (concept look) in one additive quad over the playfield
   function makeGlowOverlay(G, name) {
+    if (LOOK.light) return makeAoOverlay(G, name);
     const W = 512, H = 852, sx = W / 600, sy = H / 1000;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     x.globalCompositeOperation = 'lighter';
@@ -2412,6 +2549,32 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 1000), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(300, 0.38, 500); m.renderOrder = 1; m.name = 'neonGlow';
+    return m;
+  }
+
+  // v2.5: cheap baked ambient occlusion + a soft key-light pool, one normal-blended quad (same cost as the neon overlay it replaces)
+  function makeAoOverlay(G, name) {
+    const W = 512, H = 852, sx = W / 600, sy = H / 1000;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const blob = (px, py, r, a, stretch, col) => { x.save(); x.translate(px * sx, py * sy); x.scale(1, stretch || 1); const g = x.createRadialGradient(0, 0, 0, 0, 0, r * sx);
+      const cc = col || '0,0,0'; g.addColorStop(0, `rgba(${cc},${a})`); g.addColorStop(0.55, `rgba(${cc},${a * 0.45})`); g.addColorStop(1, `rgba(${cc},0)`); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r * sx, 0, TAU); x.fill(); x.restore(); };
+    // edge occlusion along the walls and the apron
+    const lowG = LOOK.grade && R3.quality === 'low'; // low tier: the film-grade vignette lives here (no post pass on low)
+    if (lowG) { const vg = x.createRadialGradient(W / 2, H * 0.55, H * 0.25, W / 2, H * 0.55, H * 0.7); vg.addColorStop(0, 'rgba(6,8,14,0)'); vg.addColorStop(1, 'rgba(6,8,14,0.42)'); x.fillStyle = vg; x.fillRect(0, 0, W, H); }
+    const eg = x.createLinearGradient(0, 0, W, 0); eg.addColorStop(0, 'rgba(0,0,0,0.5)'); eg.addColorStop(0.09, 'rgba(0,0,0,0)'); eg.addColorStop(0.91, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,0.5)'); x.fillStyle = eg; x.fillRect(0, 0, W, H);
+    const tg = x.createLinearGradient(0, 0, 0, H); tg.addColorStop(0, 'rgba(0,0,0,0.45)'); tg.addColorStop(0.08, 'rgba(0,0,0,0)'); tg.addColorStop(0.93, 'rgba(0,0,0,0)'); tg.addColorStop(1, 'rgba(0,0,0,0.4)'); x.fillStyle = tg; x.fillRect(0, 0, W, H);
+    blob(300, 470, 330, 0.07, 1.4, '255,226,180'); // soft warm key-light pool in the middle of the field
+    const def = G && G.tables && G.tables[name] && G.tables[name].def;
+    if (def) {
+      (def.bumpers || []).forEach(b => blob(b.x + 3, b.y + 5, (b.r || 22) * 1.7, 0.55, 1));
+      if (name !== 'bonus') (def.chars || []).forEach(ch => blob(ch.x + 2, ch.y + 3, 17, 0.5, 1));
+      (def.slings || []).forEach(sl => { const P = sl.pts || []; if (P.length === 3) blob((P[0][0] + P[1][0] + P[2][0]) / 3 + 3, (P[0][1] + P[1][1] + P[2][1]) / 3 + 4, 46, 0.45, 1.5); });
+      if (def.core) blob(def.core.x, def.core.y + 4, (def.core.r || 40) * 1.6, 0.5, 1);
+    }
+    if (name !== 'bonus') blob(BE.x, BE.y + 4, 70, 0.28, 0.7);
+    const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 1000), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 1, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(300, 0.38, 500); m.renderOrder = 1; m.name = 'aoOverlay'; m.userData.ao = true; m.userData.noPal = true; m.material.userData.noPal = true;
     return m;
   }
 
@@ -2474,12 +2637,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   // v2.2: solid sling plastics with a printed neon arrow (concept art); the old 3D table only had the chrome rails
   function slingTex(side, bonus, tri) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
-    const col = bonus ? '#ff9a3a' : (side === 'L' ? '#ff3d8b' : '#d4ff00'), ac = bonus ? '#ffe27a' : (side === 'L' ? '#36c8ff' : '#d4ff00');
-    const g = x.createLinearGradient(0, 0, 128, 256); g.addColorStop(0, '#1c1428'); g.addColorStop(1, '#0a0810'); x.fillStyle = g; x.fillRect(0, 0, 128, 256);
+    const P5 = LOOK.pal, col = P5 ? 'rgba(236,230,218,0.75)' : bonus ? '#ff9a3a' : (side === 'L' ? '#ff3d8b' : '#d4ff00'), ac = P5 ? (side === 'L' || bonus ? '#d8a25a' : '#8c9668') : bonus ? '#ffe27a' : (side === 'L' ? '#36c8ff' : '#d4ff00');
+    const g = x.createLinearGradient(0, 0, 128, 256); g.addColorStop(0, P5 ? '#1c2438' : '#1c1428'); g.addColorStop(1, P5 ? '#0d121c' : '#0a0810'); x.fillStyle = g; x.fillRect(0, 0, 128, 256);
     const T = tri.map(p => [p[0] * 128, p[1] * 256]), cx = (T[0][0] + T[1][0] + T[2][0]) / 3, cy = (T[0][1] + T[1][1] + T[2][1]) / 3;
-    x.strokeStyle = col; x.lineWidth = 9; x.lineJoin = 'round'; x.shadowColor = col; x.shadowBlur = 16;
+    x.strokeStyle = col; x.lineWidth = P5 ? 3 : 9; x.lineJoin = 'round'; x.shadowColor = col; x.shadowBlur = P5 ? 0 : 16;
     x.beginPath(); T.forEach((p, i) => { const q = [cx + (p[0] - cx) * 0.9, cy + (p[1] - cy) * 0.9]; i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); x.stroke();
-    x.shadowBlur = 10; x.shadowColor = ac; x.fillStyle = ac; x.save(); x.translate(cx, cy); x.scale(0.42, 0.5); x.beginPath();
+    x.shadowBlur = P5 ? 0 : 10; x.shadowColor = ac; x.fillStyle = ac; x.save(); x.translate(cx, cy); x.scale(P5 ? 0.34 : 0.42, P5 ? 0.4 : 0.5); x.beginPath();
     if (side === 'L') { x.moveTo(-12, -46); x.lineTo(12, -46); x.lineTo(12, 10); x.lineTo(30, 10); x.lineTo(0, 46); x.lineTo(-30, 10); x.lineTo(-12, 10); }
     else { x.moveTo(0, -50); x.lineTo(30, -16); x.lineTo(12, -16); x.lineTo(12, 16); x.lineTo(30, 16); x.lineTo(0, 50); x.lineTo(-30, 16); x.lineTo(-12, 16); x.lineTo(-12, -16); x.lineTo(-30, -16); }
     x.closePath(); x.fill(); x.restore();
@@ -2577,7 +2740,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const ringOut = flipperOutline(len, rb - 0.5, rt - 0.5), hole = flipperOutline(len, rb - 3.5, rt - 3.2);
     ringOut.holes.push(new THREE.Path(hole.getPoints(16).reverse()));
     const ringGeo = flipUp(new THREE.ExtrudeGeometry(ringOut, { depth: 8.2, curveSegments: 14, bevelEnabled: true, bevelThickness: 1.3, bevelSize: 0.9, bevelSegments: 3 }), 3);
-    const rubberMat = new THREE.MeshLambertMaterial({ color: 0x1f1d27, emissive: accent, emissiveIntensity: 0.1 });
+    const rubberMat = new THREE.MeshLambertMaterial({ color: 0x1f1d27, emissive: accent, emissiveIntensity: 0.1 }); rubberMat.userData.rubber = true;
     const ring = new THREE.Mesh(ringGeo, rubberMat); ring.castShadow = true;
     // 2. bat body: bevelled plate sitting inside the ring and standing proud of it
     const body = flipperOutline(len, rb - 3.45, rt - 3.25);
@@ -2626,16 +2789,25 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function makeEyeGroup(r, glossy) {
     const grp = new THREE.Group();
     const rec = QSET[R3.quality] || QSET.med;
+    const wet = LOOK.sheen;
     const eyeMat = (R3.quality === 'high')
-      ? new THREE.MeshPhysicalMaterial({ color: 0xfff6f0, roughness: 0.18, metalness: 0.05, clearcoat: glossy ? 0.9 : 0.4, clearcoatRoughness: 0.12 })
-      : new THREE.MeshStandardMaterial({ color: 0xfff6f0, roughness: 0.22, metalness: 0.08 });
+      ? new THREE.MeshPhysicalMaterial(wet ? { color: 0xf6f1ea, roughness: 0.32, metalness: 0.0, clearcoat: glossy ? 1.0 : 0.6, clearcoatRoughness: 0.035, envMapIntensity: 1.1 } : { color: 0xfff6f0, roughness: 0.18, metalness: 0.05, clearcoat: glossy ? 0.9 : 0.4, clearcoatRoughness: 0.12 })
+      : new THREE.MeshStandardMaterial(wet ? { color: 0xf6f1ea, roughness: 0.13, metalness: 0.03, envMapIntensity: 0.9 } : { color: 0xfff6f0, roughness: 0.22, metalness: 0.08 });
+    eyeMat.userData.noPal = true;
     const white = new THREE.Mesh(new THREE.SphereGeometry(r, rec.ballSeg, rec.ballSeg), eyeMat);
     white.castShadow = true;
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 16, 12), new THREE.MeshStandardMaterial({ color: 0x1488c8, roughness: 0.35, metalness: 0.1, emissive: 0x032032, emissiveIntensity: 0.2 }));
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(r * 0.18, 12, 10), new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.4 }));
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(r * 0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    // v2.5 fix: the iris / pupil used to be small spheres buried inside the white (never visible in 3D). They are now thin caps on the
+    // surface (polygon offset, no z-fight) that rotate with the gaze; a dark limbal ring frames the blue iris.
+    const cap = (k, ang, seg) => { const g = new THREE.SphereGeometry(r * k, seg || 24, 6, 0, TAU, 0, ang); g.rotateX(Math.PI / 2); return g; };
+    const capMat = (o, n) => { const m = new THREE.MeshStandardMaterial(Object.assign({ polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n * 2 }, o)); m.userData.noPal = true; return m; };
+    const limbal = new THREE.Mesh(cap(1.0, 0.47), capMat({ color: 0x0a2a44, roughness: 0.4 }, 1));
+    const iris = new THREE.Mesh(cap(1.0, 0.41), capMat({ color: 0x1488c8, roughness: 0.35, metalness: 0.05, emissive: 0x032032, emissiveIntensity: 0.25 }, 2));
+    const pupil = new THREE.Mesh(cap(1.0, 0.17, 16), capMat({ color: 0x07080b, roughness: 0.4 }, 3));
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(r * 0.08, 8, 8), new THREE.MeshBasicMaterial(wet ? { color: 0xffffff, transparent: true, opacity: 0.85 } : { color: 0xffffff }));
     shine.position.set(-r * 0.28, r * 0.42, r * 0.32);
-    const irisRoot = new THREE.Group(); irisRoot.add(iris); pupil.position.z = r * 0.28; iris.position.z = r * 0.32; irisRoot.add(pupil);
+    if (wet) { shine.scale.set(1.5, 0.75, 1); shine.position.set(-r * 0.3, r * 0.62, r * 0.62); } // a soft wet window highlight that stays toward the key light
+    const irisRoot = new THREE.Group(); irisRoot.add(limbal, iris, pupil);
+    if (wet && R3.quality === 'high') { const cornea = new THREE.Mesh(cap(1.035, 0.56), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.03, metalness: 0.0, envMapIntensity: 1.4, depthWrite: false })); cornea.material.userData.noPal = true; cornea.material.userData.envKeep = true; irisRoot.add(cornea); } // the wet clear cornea over the iris
     // lids: two thin shells we scale for blink / sleepy
     const lidM = new THREE.MeshStandardMaterial({ color: 0x1a1016, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide });
     const lidU = new THREE.Mesh(new THREE.SphereGeometry(r * 1.02, 16, 8, 0, TAU, 0, Math.PI / 2), lidM);
@@ -2644,7 +2816,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     // v2.4 Starstruck Pupil: a golden five-point star on the iris (+ twinkles around the ball), hidden until a Super Jackpot / Wizard Mode start
     const starG = makeStarPupil(r); irisRoot.add(starG.star); grp.add(starG.sparks);
     grp.add(white, irisRoot, shine, lidU, lidD);
-    grp.userData = { irisRoot, lidU, lidD, r, pupil, starG, q0: new THREE.Quaternion() };
+    grp.userData = { irisRoot, lidU, lidD, r, pupil, starG, q0: new THREE.Quaternion(), shine, shineOff: shine.position.clone(), wet };
     return grp;
   }
 
@@ -2674,10 +2846,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const r = grp.userData.r, ir = grp.userData.irisRoot;
     // gx, gy are in the 2D eye space (x right, y down). Map onto the sphere (x, y-up, z-forward).
     const x = (gx || 0), y = -(gy || 0);
-    ir.position.set(x * r * 0.55, y * r * 0.55, 0);
+    ir.rotation.set(-y * 0.75, x * 0.75, 0); // gaze turns the iris caps over the surface
     const amt = Math.min(1, Math.max(0, lid || 0));
     grp.userData.lidU.scale.y = 0.001 + amt * 0.95;
     grp.userData.lidD.scale.y = 0.001 + amt * 0.95;
+    grp.userData.lidU.visible = grp.userData.lidD.visible = amt > 0.01; // open lids no longer show as a flat ring around the ball
     grp.userData.lidU.position.y = r * (1 - amt) * 0.05;
     grp.userData.lidD.position.y = -r * (1 - amt) * 0.05;
   }
@@ -2744,6 +2917,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   function paintSide(kind) {
     const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d');
+    if (LOOK.pal) { // v2.5: satin black side panel, one thin amber pinstripe, quiet vertical type
+      const g2 = x.createLinearGradient(0, 0, 0, 1024); g2.addColorStop(0, '#1b1e26'); g2.addColorStop(1, '#0b0c10'); x.fillStyle = g2; x.fillRect(0, 0, 512, 1024);
+      x.strokeStyle = 'rgba(216,162,90,0.8)'; x.lineWidth = 3; x.strokeRect(22, 22, 468, 980);
+      x.save(); x.translate(kind === 'L' ? 150 : 362, 940); x.rotate(-Math.PI / 2); x.fillStyle = 'rgba(236,230,218,0.4)'; x.font = '300 64px "Helvetica Neue", Helvetica, Arial, sans-serif'; if (x.letterSpacing !== undefined) x.letterSpacing = '18px'; x.fillText('BEAST', 0, 0); x.restore();
+      const t2 = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t2.colorSpace = THREE.SRGBColorSpace;
+      const m2 = new THREE.MeshStandardMaterial({ map: t2, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: t2, emissiveIntensity: 0.12 }); m2.userData.noPal = true; return m2;
+    }
     const g = x.createLinearGradient(0, 0, 0, 1024);
     g.addColorStop(0, '#241028'); g.addColorStop(0.5, '#0c0816'); g.addColorStop(1, '#05030a');
     x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
@@ -2759,13 +2939,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   let grillTex = null;
   function paintGrill() {
-    if (grillTex) return grillTex;
+    if (grillTex && grillTex.userData.pal === LOOK.pal) return grillTex;
     const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
+    if (LOOK.pal) { x.fillStyle = '#101218'; x.beginPath(); x.arc(64, 64, 63, 0, TAU); x.fill(); x.fillStyle = '#262a33'; for (let yy = 12; yy < 120; yy += 8) for (let xx = 12; xx < 120; xx += 8) { if ((xx - 64) ** 2 + (yy - 64) ** 2 < 52 * 52) { x.beginPath(); x.arc(xx, yy, 1.8, 0, TAU); x.fill(); } }
+      x.strokeStyle = '#9aa0a8'; x.lineWidth = 2.5; x.beginPath(); x.arc(64, 64, 60, 0, TAU); x.stroke();
+      grillTex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) grillTex.colorSpace = THREE.SRGBColorSpace; grillTex.userData.pal = true; return grillTex; }
     const g = x.createRadialGradient(64, 64, 20, 64, 64, 64); g.addColorStop(0, '#16121e'); g.addColorStop(0.85, '#0a0810'); g.addColorStop(1, '#ff3d8b');
     x.fillStyle = g; x.beginPath(); x.arc(64, 64, 63, 0, TAU); x.fill();
     x.fillStyle = '#2a2436'; for (let yy = 12; yy < 120; yy += 9) for (let xx = 12; xx < 120; xx += 9) { if ((xx - 64) ** 2 + (yy - 64) ** 2 < 52 * 52) { x.beginPath(); x.arc(xx, yy, 2.4, 0, TAU); x.fill(); } }
     x.strokeStyle = '#00c8ff'; x.lineWidth = 4; x.beginPath(); x.arc(64, 64, 58, 0, TAU); x.stroke();
-    grillTex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) grillTex.colorSpace = THREE.SRGBColorSpace;
+    grillTex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) grillTex.colorSpace = THREE.SRGBColorSpace; grillTex.userData.pal = false;
     return grillTex;
   }
   let dmdCan = null, dmdTex = null, dmdMesh = null, backglassTex = null;
@@ -2774,7 +2957,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     eqWin = []; let eseed = 91; const ernd = () => (eseed = (eseed * 16807) % 2147483647) / 2147483647;
     const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 0, 640);
-    g.addColorStop(0, '#6a2468'); g.addColorStop(0.4, '#241028'); g.addColorStop(1, '#100818');
+    if (LOOK.pal) { g.addColorStop(0, '#26324c'); g.addColorStop(0.45, '#151d30'); g.addColorStop(1, '#0c111c'); } else {
+    g.addColorStop(0, '#6a2468'); g.addColorStop(0.4, '#241028'); g.addColorStop(1, '#100818'); }
     x.fillStyle = g; x.fillRect(0, 0, 1024, 640);
     // neon city skyline with lit windows
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2783,15 +2967,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const dead = [[225, 85, 800, 212], [365, 222, 660, 294], [400, 296, 625, 338], [250, 340, 775, 384], [132, 392, 892, 618]];
     for (let bx = 0; bx < 1024;) {
       const bw = 56 + rnd() * 74, bh = (bx < 225 || bx > 790) ? 400 + rnd() * 170 : 190 + rnd() * 290;
-      x.fillStyle = '#0d0716'; x.fillRect(bx, 640 - bh, bw - 6, bh);
-      x.fillStyle = 'rgba(190,90,255,0.45)'; x.fillRect(bx, 640 - bh, bw - 6, 2);
+      x.fillStyle = LOOK.pal ? '#0b101b' : '#0d0716'; x.fillRect(bx, 640 - bh, bw - 6, bh);
+      x.fillStyle = LOOK.pal ? 'rgba(216,162,90,0.35)' : 'rgba(190,90,255,0.45)'; x.fillRect(bx, 640 - bh, bw - 6, LOOK.pal ? 1 : 2);
       for (let wy = 640 - bh + 14; wy < 626; wy += 19) for (let wx = bx + 7; wx < bx + bw - 20; wx += 15) {
         const hid = dead.some(d => wx + 8 > d[0] && wx < d[2] && wy + 11 > d[1] && wy < d[3]);
-        if (rnd() < 0.3) { const ci = Math.floor(rnd() * 4); x.fillStyle = ['#ff3d8b', '#00c8ff', '#D4FF00', '#ffd23a'][ci]; x.globalAlpha = 0.4; x.fillRect(wx, wy, 8, 11); x.globalAlpha = 1; if (!hid) eqWin.push([wx, wy, ci, ernd()]); }
+        if (rnd() < 0.3) { const ci = Math.floor(rnd() * 4); x.fillStyle = (LOOK.pal ? ['#d8a25a', '#7c8ea3', '#8c9668', '#ece6da'] : ['#ff3d8b', '#00c8ff', '#D4FF00', '#ffd23a'])[ci]; x.globalAlpha = LOOK.pal ? 0.3 : 0.4; x.fillRect(wx, wy, 8, 11); x.globalAlpha = 1; if (!hid) eqWin.push([wx, wy, ci, ernd()]); }
         else if (!hid && ernd() < 0.55) eqWin.push([wx, wy, Math.floor(ernd() * 4), ernd()]);
       }
       bx += bw;
     }
+    if (LOOK.pal) return paintBackglassModern(x, c);
     x.globalAlpha = 0.5; x.lineWidth = 3;
     [['#ff3d8b', 30], ['#00c8ff', 52]].forEach(([col, yy]) => { x.strokeStyle = col; x.shadowColor = col; x.shadowBlur = 18; x.beginPath(); x.moveTo(30, yy); x.lineTo(994, yy); x.stroke(); });
     x.shadowBlur = 0; x.globalAlpha = 1;
@@ -2810,6 +2995,21 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     // DMD window frame under the credits
     x.fillStyle = '#030406'; x.fillRect(140, 400, 744, 210);
     x.strokeStyle = '#00C8FF'; x.lineWidth = 6; x.strokeRect(140, 400, 744, 210);
+    const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
+    backglassTex = tex; return tex;
+  }
+  function paintBackglassModern(x, c) { // v2.5: clean sans type, thin amber rules, generous space; same title block / DMD window positions
+    const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
+    x.fillStyle = 'rgba(12,17,28,0.72)'; x.fillRect(200, 92, 624, 296); // quiet panel behind the title so the skyline never fights the type
+    x.strokeStyle = 'rgba(216,162,90,0.75)'; x.lineWidth = 1.5; x.strokeRect(212, 104, 600, 272);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.fillStyle = '#ece6da'; x.font = `700 118px ${SANS}`; sp(22); x.fillText('BEAST', 523, 214);
+    x.fillStyle = '#d8a25a'; x.font = `300 56px ${SANS}`; sp(30); x.fillText('PINBALL', 527, 282);
+    x.strokeStyle = 'rgba(236,230,218,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(372, 304); x.lineTo(652, 304); x.stroke();
+    x.fillStyle = '#ece6da'; x.font = `500 30px ${SANS}`; sp(6); x.fillText('by Ogbe', 515, 340);
+    sp(0); // the art credit sits on its own strip in front of the glass (cabinet credit plane), so it is not painted twice here
+    x.fillStyle = '#05070b'; x.fillRect(140, 400, 744, 210);
+    x.strokeStyle = 'rgba(216,162,90,0.8)'; x.lineWidth = 2; x.strokeRect(140, 400, 744, 210);
     const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
     backglassTex = tex; return tex;
   }
@@ -2887,6 +3087,34 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     dmdTex = new THREE.CanvasTexture(dmdCan); dmdTex.minFilter = THREE.LinearFilter; dmdTex.magFilter = THREE.NearestFilter;
     if (THREE.SRGBColorSpace) dmdTex.colorSpace = THREE.SRGBColorSpace;
   }
+  // v2.5 Skill Shot Peek on the backglass: the waiting eyeball sits out of the 3D frame (bottom of the shooter lane), so the display
+  // mirrors it - a small eye glances up at the lit E-Y-E letter and blinks with it. Modern: bone/amber sans; classic: dot-matrix colours.
+  function ssPeekBall(G) {
+    if (!G || G.mode !== 'play' || G.tableName !== 'main' || !G.skillActive || !G.balls) return null;
+    const b = G.balls().find(o => o.ssT > 0.25); return b || null;
+  }
+  function dmdPeek(x, G, b, line2) {
+    const mod = !!LOOK.hud, SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', lane = G.skillLane | 0, t = G.clock || 0;
+    const bu = b.ssBlinkAt != null ? (t - b.ssBlinkAt) / 0.26 : 9, blink = bu >= 0 && bu < 1 ? Math.sin(bu * Math.PI) : 0;
+    x.fillStyle = mod ? 'rgba(10,14,24,0.86)' : 'rgba(5,2,8,0.35)'; x.fillRect(0, 0, 256, 80);
+    const L = [118, 150, 182];
+    x.textAlign = 'center';
+    for (let i = 0; i < 3; i++) {
+      const on = i === lane, dim = on && blink > 0.5;
+      x.fillStyle = mod ? (on ? (dim ? 'rgba(216,162,90,0.35)' : '#d8a25a') : 'rgba(236,230,218,0.28)') : (on ? (dim ? '#5a4a10' : '#ffe27a') : '#3a3046');
+      x.font = mod ? '500 22px ' + SANS : '700 22px ui-monospace, monospace'; x.fillText('EYE'[i], L[i], 36);
+    }
+    if (mod) { x.strokeStyle = 'rgba(216,162,90,0.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(78, 46.5); x.lineTo(178, 46.5); x.stroke(); }
+    // the eye: same gaze as the ball, aimed at the lit letter while it glances, lids close for the blink
+    const ex = 76, ey = 28, er = 11, e = dmdPeek.eye || (dmdPeek.eye = Object.assign(new BP.Ball(0, 0), { irisSpin: 0.6 }));
+    const look = b.ssLook || 0, tx = (L[lane] - ex) / 120, ty = -0.55;
+    e.gx = 0.25 * (1 - look) + tx * look; e.gy = 0.2 * (1 - look) + ty * look; e.blink = bu > 0 && bu < 1 ? bu : 0; // knit-lid blink (no Sleepy/Wink lids)
+    x.save(); try { x.globalAlpha = mod ? 0.9 : 1; BP.drawEye(x, e, ex, ey, er, {}); } catch (err) {} x.restore(); x.textAlign = 'center';
+    const t2 = String(line2 || 'PLUNGE FOR SKILL SHOT').slice(0, 24).toUpperCase();
+    if (mod) { x.fillStyle = '#d8a25a'; x.font = '400 12px ' + SANS; const ls = x.letterSpacing !== undefined; if (ls) x.letterSpacing = '1.5px'; const w2 = x.measureText(t2).width, k2 = w2 > 236 ? 236 / w2 : 1; x.save(); x.translate(128, 64); x.scale(k2, 1); x.fillText(t2, 0, 0); x.restore(); if (ls) x.letterSpacing = '0px'; }
+    else { x.fillStyle = '#36e0ff'; x.font = '700 14px ui-monospace, monospace'; x.fillText(t2, 128, 62); }
+    R3.dmdPeek = (R3.dmdPeek || 0) + 1;
+  }
   function updateDmdTex(G) {
     ensureDmd();
     const x = dmdCan.getContext('2d');
@@ -2905,6 +3133,19 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       const o = 1 - G.cur; line1 = BP.fmt(G.score || 0); line2 = 'P' + (G.cur + 1) + ' B' + (G.ballNum || 1) + '  P' + (o + 1) + ' ' + BP.fmt(G.scoreOf(o));
     }
     else { line1 = BP.fmt ? BP.fmt((G && G.score) || 0) : String((G && G.score) || 0); line2 = 'BALL ' + ((G && G.ballNum) || 1); }
+    const pk = ssPeekBall(G);
+    if (pk) { dmdPeek(x, G, pk, line2); dmdTex.magFilter = LOOK.hud ? THREE.LinearFilter : THREE.NearestFilter; dmdTex.needsUpdate = true; return; }
+    if (LOOK.hud) { // v2.5: quiet display - ink glass, the dot-matrix animation only as a faint texture, clean sans type in bone + amber
+      dmdTex.magFilter = THREE.LinearFilter;
+      x.fillStyle = 'rgba(10,14,24,0.86)'; x.fillRect(0, 0, 256, 80);
+      x.strokeStyle = 'rgba(216,162,90,0.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(78, 44.5); x.lineTo(178, 44.5); x.stroke();
+      const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+      x.fillStyle = '#ece6da'; x.font = '500 21px ' + SANS; x.fillText(String(line1 || '').slice(0, 20), 128, 34, 244);
+      { const t2 = String(line2 || '').slice(0, 24).toUpperCase(); x.fillStyle = '#d8a25a'; x.font = '400 12px ' + SANS; const ls = x.letterSpacing !== undefined; if (ls) x.letterSpacing = '1.5px';
+        const w2 = x.measureText(t2).width, k2 = w2 > 236 ? 236 / w2 : 1; x.save(); x.translate(128, 62); x.scale(k2, 1); x.fillText(t2, 0, 0); x.restore(); if (ls) x.letterSpacing = '0px'; }
+      dmdTex.needsUpdate = true; return;
+    }
+    dmdTex.magFilter = THREE.NearestFilter;
     // readable callouts over the dot-matrix
     x.fillStyle = 'rgba(5,2,8,0.35)'; x.fillRect(0, 0, 256, 80);
     x.fillStyle = ev || mode === 'attract' ? '#ffe27a' : '#3dff9e';
@@ -2962,18 +3203,75 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     return tex;
   }
+  // v2.5 Glass Inserts: a real domed piece of coloured glass. The label / inner base sits *under* the dome (parallax from the view
+  // vector), a lamp under it makes a soft hotspot that blooms when lit, the dome surface carries a fresnel softbox reflection and a
+  // clearcoat highlight, and the edge is a thin darker bezel. One ShaderMaterial program for all inserts (no per-frame cost beyond 1 uniform).
+  const GLASS_VS = 'attribute float aD; varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying float vD; void main(){ vUv=uv; vD=aD; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }';
+  const GLASS_FS = [
+    'uniform vec3 uCol; uniform float uOn; uniform sampler2D uMap; uniform float uHasMap; uniform vec2 uSize; uniform vec3 uKey; uniform float uFx;',
+    'varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying float vD;',
+    'void main(){',
+    ' vec3 V=normalize(cameraPosition-vW); vec3 N=normalize(vN); float nv=clamp(dot(N,V),0.0,1.0);',
+    ' vec3 Vl=vec3(V.x,-V.z,V.y);', // view vector in the insert's own plane (local x, local y, up)
+    ' vec2 par=-Vl.xy/max(Vl.z,0.25)*(1.6/uSize)*uFx;', // inner base sits ~1.6 units under the dome top
+    ' vec2 iu=vUv+par; vec2 q=iu-0.5; float r=length(q*2.0);',
+    ' float lab=1.0; if(uHasMap>0.5){ vec3 t=texture2D(uMap,clamp(iu,0.0,1.0)).rgb; lab=dot(t,vec3(0.33)); }',
+    '#ifdef GLASS_LEAN\n float rings=0.5;\n#else\n float rings=0.5+0.5*cos(r*34.0);\n#endif', // fine fresnel-lens rings moulded into the base, like real inserts
+    ' float hot=exp(-r*r*2.2);',
+    ' vec3 lit=uCol*(0.9+2.4*hot+0.25*rings*hot)*mix(0.12,1.0,lab);',
+    ' vec3 dim=uCol*(0.07+0.07*hot+0.03*rings)*mix(0.35,1.0,lab)+vec3(0.006,0.008,0.012);',
+    ' vec3 body=mix(dim,lit,uOn);',
+    ' vec3 R=reflect(-V,N); float sky=smoothstep(-0.1,0.9,R.y);',
+    ' vec3 env=mix(vec3(0.015,0.02,0.035),vec3(0.55,0.53,0.5),sky*sky);',
+    ' float box=smoothstep(0.9,0.975,dot(R,uKey));', // the overhead softbox reflected in the glass
+    ' vec3 refl=env+vec3(1.0,0.96,0.9)*box*0.55;',
+    ' float f1=1.0-nv, f2=f1*f1; float F=0.04+0.96*f2*f2*f1;',
+    ' vec3 H=normalize(uKey+V); float sp=clamp(dot(N,H),0.0,1.0); sp*=sp; sp*=sp; sp*=sp; sp*=sp; sp*=sp; sp*=sp; sp*=sp; float spec=sp*1.6;',
+    ' vec3 c=body*(1.0-F)+refl*F+vec3(spec);',
+    ' c*=mix(1.0,0.45,smoothstep(0.86,1.0,vD));', // bezel where the glass meets the playfield
+    ' gl_FragColor=vec4(c,1.0);',
+    '#include <tonemapping_fragment>',
+    '#include <colorspace_fragment>',
+    '}'].join('\n');
+  let GLASS_KEY = null;
+  function glassGeo(ins) {
+    let geo, H, sz; const P = 5;
+    if (ins.shape === 'rect') { const w = ins.w || 30, h = ins.h || 12; geo = new THREE.PlaneGeometry(w, h, 12, 5); H = Math.min(w, h) * 0.16; sz = Math.min(w, h); }
+    else { const tri = ins.shape === 'arrow' || ins.shape === 'tri', R = ins.shape === 'arrow' ? 10 : ins.shape === 'tri' ? (ins.w ? ins.w * 0.55 : 9) : (ins.r || 8);
+      geo = new THREE.RingGeometry(R * 0.02, R, tri ? 3 : 28, P); H = Math.min(2.6, R * 0.26); sz = R * 2; }
+    const pos = geo.attributes.position, n = pos.count, aD = new Float32Array(n);
+    if (ins.shape === 'rect') { const hw = (ins.w || 30) / 2, hh = (ins.h || 12) / 2; for (let i = 0; i < n; i++) { const d = Math.min(1, Math.max(Math.abs(pos.getX(i)) / hw, Math.abs(pos.getY(i)) / hh)); aD[i] = d; pos.setZ(i, H * Math.sqrt(Math.max(0, 1 - Math.pow(d, 6)))); } }
+    else { const th = (ins.shape === 'arrow' || ins.shape === 'tri') ? 4 : 29; for (let i = 0; i < n; i++) { const j = Math.floor(i / th), d = j / P; aD[i] = d; pos.setZ(i, H * Math.sqrt(Math.max(0, 1 - d * d))); } }
+    geo.setAttribute('aD', new THREE.BufferAttribute(aD, 1)); geo.computeVertexNormals();
+    // RingGeometry uvs are already 0..1 over the bounding square; plane uvs too
+    return { geo, sz };
+  }
+  function makeGlassInsert(ins, col) {
+    const { geo, sz } = glassGeo(ins), map = insertLabelTex(ins);
+    const mat = new THREE.ShaderMaterial({ vertexShader: GLASS_VS, fragmentShader: GLASS_FS, toneMapped: true, defines: (QSET[R3.quality] && QSET[R3.quality].lean) ? { GLASS_LEAN: 1 } : {},
+      uniforms: { uCol: { value: new THREE.Vector3(col.r, col.g, col.b) }, uOn: { value: 0 }, uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uSize: { value: new THREE.Vector2(sz, sz) }, uKey: { value: GLASS_KEY || (GLASS_KEY = new THREE.Vector3(260 - 300, 900, 560 - 500).normalize()) }, uFx: { value: 1 } } });
+    mat.userData.noPal = true; mat.map = map; // .map only so clearGroup disposes the label texture
+    const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.set(ins.x, 0.45, ins.y); m.userData.noPal = true;
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(Math.max(13, (ins.r || 8) * 1.7), 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.rotation.x = -Math.PI / 2; glow.position.set(ins.x, 0.4, ins.y); glow.material.userData.noPal = true;
+    m.userData = { ins, glow, base: col.clone(), glass: true, k: 0, noPal: true };
+    const g = new THREE.Group(); g.add(glow, m); g.userData = { ins, mesh: m, glow, glass: true }; g.name = 'glassInsert';
+    return g;
+  }
   function makeInsertMesh(ins) {
     const col = new THREE.Color(ins.color || '#00c8ff');
+    if (LOOK.pal) palColor(col);
+    if (LOOK.glass) return makeGlassInsert(ins, col);
     let geo;
     if (ins.shape === 'arrow') geo = new THREE.CircleGeometry(10, 3);
     else if (ins.shape === 'rect') geo = new THREE.PlaneGeometry(ins.w || 30, ins.h || 12);
     else if (ins.shape === 'tri') geo = new THREE.CircleGeometry(ins.w ? ins.w * 0.55 : 9, 3);
     else geo = new THREE.CircleGeometry(ins.r || 8, 16);
-    const mat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.32), transparent: true, opacity: 0.96, depthWrite: false, map: insertLabelTex(ins) });
+    const mat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.32), transparent: true, opacity: 0.96, depthWrite: false, map: insertLabelTex(ins) }); mat.userData.noPal = true;
     const m = new THREE.Mesh(geo, mat);
     m.rotation.x = -Math.PI / 2; m.position.set(ins.x, 0.55, ins.y);
     const glow = new THREE.Mesh(new THREE.CircleGeometry(Math.max(22, (ins.r || 8) * 2.7), 16), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.rotation.x = -Math.PI / 2; glow.position.set(ins.x, 0.7, ins.y);
+    glow.rotation.x = -Math.PI / 2; glow.position.set(ins.x, 0.7, ins.y); glow.material.userData.noPal = true;
     m.userData = { ins, glow, base: col.clone() }; 
     const g = new THREE.Group(); g.add(m, glow); g.userData = { ins, mesh: m, glow };
     return g;
@@ -2982,20 +3280,28 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     if (bonus || !G || !G.inserts) return;
     const list = (G.inserts.main || []).slice();
     const def = G.tables && G.tables.main && G.tables.main.def;
-    if (def && def.lanes) def.lanes.forEach((ln, i) => list.push({ x: ln.x, y: 108, r: 9, color: '#ffd23a', label: 'EYE'[i], lit: () => !!(G.lanesLit && G.lanesLit[i]) || (G.skillLane === i && G.skillActive) }));
+    if (def && def.lanes) def.lanes.forEach((ln, i) => list.push({ x: ln.x, y: 108, r: 9, color: '#ffd23a', label: 'EYE'[i], lane: i, lit: () => !!(G.lanesLit && G.lanesLit[i]) || (G.skillLane === i && G.skillActive) }));
     const nodes = [];
     for (const ins of list) { const n = makeInsertMesh(ins); grp.add(n); nodes.push(n); }
     grp.userData.inserts = nodes;
   }
   function updateInserts(G, grp) {
     const nodes = grp.userData.inserts; if (!nodes) return;
-    const t = G.clock || 0;
+    const t = G.clock || 0, ag = grp === tableGrp.main && G.afterglow ? G.afterglow() : 0, agOn = ag > 0.002;
+    const pkb = ssPeekBall(G), pkU = pkb && pkb.ssBlinkAt != null ? (t - pkb.ssBlinkAt) / 0.26 : 9, pkB = pkU > 0.15 && pkU < 0.85;
+    const gold = agOn || nodes._ag ? (_agC || (_agC = new THREE.Color(AG_GOLD))) : null;
     for (const n of nodes) {
-      const ins = n.userData.ins, on = !!(ins.lit && ins.lit(t));
+      const ins = n.userData.ins; let on = !!(ins.lit && ins.lit(t));
+      if (on && ins.lane === G.skillLane && pkB) on = false; // Skill Shot Peek: the lit lane blinks with the eye
       const m = n.userData.mesh, g = n.userData.glow;
-      if (m && m.material && m.userData.base) { if (m.userData.on !== on) { m.userData.on = on; m.material.color.copy(m.userData.base).multiplyScalar(on ? 2.6 : (m.userData.base.r + m.userData.base.g + m.userData.base.b > 2.6 ? 0.22 : 0.4)); } }
-      if (g && g.material) g.material.opacity = on ? 0.95 : 0.12;
+      if (n.userData.glass) { const u = m.userData; u.k += ((on ? 1 : 0) - u.k) * 0.35; if (Math.abs(u.k - (on ? 1 : 0)) < 0.01) u.k = on ? 1 : 0;
+        const U = m.material.uniforms;
+        if (agOn || nodes._ag) { if (!u.col0) u.col0 = U.uCol.value.clone(); const a = agOn ? ag * 0.75 : 0; U.uCol.value.set(u.col0.x + (gold.r - u.col0.x) * a, u.col0.y + (gold.g - u.col0.y) * a, u.col0.z + (gold.b - u.col0.z) * a); }
+        const k = Math.max(u.k, agOn ? ag * 0.5 : 0); U.uOn.value = k; g.material.opacity = k * (LOOK.pal ? 0.1 : 0.3); g.visible = k > 0.01; continue; }
+      if (m && m.material && m.userData.base) { if (m.userData.on !== on || agOn || m.userData.agd) { m.userData.on = on; m.material.color.copy(m.userData.base).multiplyScalar(on ? 2.6 : (m.userData.base.r + m.userData.base.g + m.userData.base.b > 2.6 ? 0.22 : 0.4)); if (agOn) m.material.color.lerp(gold, ag * 0.6); m.userData.agd = agOn; } }
+      if (g && g.material) g.material.opacity = Math.max(on ? 0.95 : 0.12, agOn ? ag * 0.7 : 0) * (LOOK.pal ? 0.5 : 1);
     }
+    nodes._ag = agOn;
   }
 
   function makeRamp(rp, q) {
@@ -3050,7 +3356,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     dmd.rotation.x = 0.22;
     dmdMesh = dmd;
     const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 64; const cx = cc.getContext('2d');
-    cx.fillStyle = '#D4FF00'; cx.font = 'italic 700 40px Arial, sans-serif'; cx.textAlign = 'center';
+    if (LOOK.pal) { cx.fillStyle = 'rgba(236,230,218,0.82)'; cx.font = '400 30px "Helvetica Neue", Helvetica, Arial, sans-serif'; cx.textAlign = 'center'; if (cx.letterSpacing !== undefined) cx.letterSpacing = '6px'; }
+    else { cx.fillStyle = '#D4FF00'; cx.font = 'italic 700 40px Arial, sans-serif'; cx.textAlign = 'center'; }
     cx.fillText('art made by akidcalledbeast', 512, 46);
     const creditTex = new THREE.CanvasTexture(cc); if (THREE.SRGBColorSpace) creditTex.colorSpace = THREE.SRGBColorSpace;
     const credit = new THREE.Mesh(new THREE.PlaneGeometry(520, 28), new THREE.MeshBasicMaterial({ map: creditTex, transparent: true, toneMapped: false }));
@@ -3087,17 +3394,17 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   // v2.3 Graffiti Tag: five neon spray-paint letters decaled on the street floor (below the eye/inserts). Each letter is its own
   // small textured plane painted ONCE (no per-frame canvas work); the spray-in and TAGGED flare only change opacity/scale.
-  const TAG_COLS = ['#ff3d8b', '#36e0ff', '#d4ff3a', '#ffd23a', '#b374ff'];
+  const TAG_COLS = ['#ff3d8b', '#36e0ff', '#d4ff3a', '#ffd23a', '#b374ff'], TAG_PAL = ['#d8a25a', '#7c8ea3', '#8c9668', '#ece6da', '#c08a52'];
   function makeTagDecal(q) {
     const grp = new THREE.Group(); grp.name = 'tagDecal'; grp.visible = false;
     const px = q === 'low' ? 2 : 2.6, items = [];
     for (let i = 0; i < 5; i++) {
       const c = document.createElement('canvas'); c.width = Math.round(84 * px); c.height = Math.round(110 * px); const x = c.getContext('2d');
-      x.scale(px, px); x.translate(42, 50); BP.R.paintTagLetter(x, i, TAG_COLS[i], 1);
+      x.scale(px, px); x.translate(42, 50); BP.R.paintTagLetter(x, i, (LOOK.pal ? TAG_PAL : TAG_COLS)[i], 1);
       const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 2;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(84, 110), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
       m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.visible = false;
-      const pm = new THREE.Mesh(new THREE.PlaneGeometry(96, 96), new THREE.MeshBasicMaterial({ map: puffTex(), color: new THREE.Color(TAG_COLS[i]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(96, 96), new THREE.MeshBasicMaterial({ map: puffTex(), color: new THREE.Color((LOOK.pal ? TAG_PAL : TAG_COLS)[i]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       pm.rotation.x = -Math.PI / 2; pm.renderOrder = 3; pm.visible = false;
       grp.add(m, pm); items.push({ m, pm });
     }
@@ -3124,7 +3431,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     grp.add(cabinet());
     grp.add(makePlayfield(name, q));
     { const gl = makeGlowOverlay(G, name); grp.add(gl); grp.userData.glow = gl; }
-    if (!bonus) { grp.add(makePuddles(q)); makeInserts(grp, G, bonus); const td = makeTagDecal(q); grp.add(td); grp.userData.tag = td; }
+    if (!bonus) { if (!LOOK.print) grp.add(makePuddles(q)); makeInserts(grp, G, bonus); const td = makeTagDecal(q); grp.add(td); grp.userData.tag = td; }
     const railMat = new THREE.MeshStandardMaterial({ color: 0xf2f6ff, metalness: 0.9, roughness: 0.12, envMapIntensity: 2.6, emissive: 0x8ea4c0, emissiveIntensity: 0.18 });
     if (world && world.segs) {
       const geos = [];
@@ -3193,10 +3500,47 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     if (tableGrp[name] && lastQ === q && tableGrp[name].parent) return tableGrp[name];
     if (tableGrp[name]) clearGroup(tableGrp[name]);
     tableGrp[name] = buildTable(G, name, q);
+    if (LOOK.pal || LOOK.mat || LOOK.sheen) restyleTable(tableGrp[name], q);
     scene.add(tableGrp[name]);
     applyEnvPolicy(q);
     lastQ = q; lastTable = name;
     return tableGrp[name];
+  }
+
+  // v2.5: one pass over a freshly built table. Palette: neon colours snap to ink / amber / olive (+ steel), glow is cut back so light
+  // is an accent. Materials: brushed aluminium for chrome, frosted acrylic for clear plastics, satin black for dark panels, matte rubber.
+  // v2.5 Wet Sheen, rails: metal picks up a faint reflected glow of the table's own palette (amber on one side, steel on the other),
+  // weighted by fresnel. High has the env map doing most of the work so the fake stays very low there; med/low lean on it a bit more.
+  function railSheen(m, lean) {
+    if (m.userData.sheen) return; m.userData.sheen = 1; const k = lean ? 0.32 : 0.1;
+    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 vv=normalize(vViewPosition); float fr=pow(1.0-clamp(dot(normal,vv),0.0,1.0),2.5); vec3 rv=reflect(-vv,normal); vec3 tint=mix(vec3(0.85,0.55,0.25),vec3(0.42,0.52,0.66),smoothstep(-0.6,0.6,rv.x)); reflectedLight.indirectSpecular+=tint*fr*' + k.toFixed(2) + '; }'); };
+    m.customProgramCacheKey = () => 'railSheen' + k;
+  }
+  function restyleTable(grp, q) {
+    const seen = new Set(), lean = !!(QSET[q] && QSET[q].lean);
+    grp.traverse(o => {
+      if (o.userData && o.userData.noPal) return;
+      const g = o.geometry; if (LOOK.pal && g && g.attributes && g.attributes.aColor && !g.userData.pal) { g.userData.pal = 1; const a = g.attributes.aColor, c = new THREE.Color(); for (let i = 0; i < a.count; i++) { c.setRGB(a.getX(i), a.getY(i), a.getZ(i)); palColor(c, 0.8); a.setXYZ(i, c.r, c.g, c.b); } a.needsUpdate = true; }
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) {
+        if (!m || seen.has(m) || (m.userData && m.userData.noPal)) continue; seen.add(m);
+        if (LOOK.pal) {
+          if (m.color) { const was = m.color.getHex(); palColor(m.color); if (m.color.getHex() !== was && m.isMeshBasicMaterial && m.blending === THREE.AdditiveBlending) m.opacity *= 0.5; }
+          if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05) { m.emissive.getHSL(_hsl); const neon = _hsl.s > 0.28; palColor(m.emissive); if (neon) m.emissiveIntensity *= 0.5; }
+        }
+        if (LOOK.mat && m.isMeshStandardMaterial) {
+          if ((m.metalness || 0) >= 0.85 && !m.transparent) { // chrome -> brushed aluminium
+            m.color.setHex(0xc4c9d1); m.metalness = 0.95; m.roughness = 0.36; m.envMapIntensity = Math.min(m.envMapIntensity, 1.15); m.emissiveIntensity = Math.min(m.emissiveIntensity, 0.05);
+            if (!lean && o.geometry && o.geometry.attributes.uv) m.roughnessMap = brushedMap();
+          } else if (m.transparent && m.opacity < 0.7 && !m.map) { // clear plastics -> frosted acrylic
+            m.roughness = 0.46; m.metalness = 0.02; m.opacity = Math.min(0.62, m.opacity + 0.12); m.emissiveIntensity *= 0.3; if (m.clearcoat !== undefined) { m.clearcoat = 0.35; m.clearcoatRoughness = 0.3; }
+          } else if (!m.map) { m.color.getHSL(_hsl); if (_hsl.l < 0.12) { m.roughness = Math.max(m.roughness, 0.48); m.metalness = Math.min(m.metalness, 0.18); } } // satin black panels
+        }
+        if (LOOK.mat && m.isMeshLambertMaterial && m.userData && m.userData.rubber) m.emissiveIntensity = 0.04;
+        if (LOOK.sheen && !lean && m.isMeshStandardMaterial && (m.metalness || 0) >= 0.85 && !m.transparent) railSheen(m, lean); // med/low: the env map on metal carries the reflections
+        m.needsUpdate = true;
+      }
+    });
   }
 
   function setLights(q, bonus, storm, rain) {
@@ -3228,45 +3572,81 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     }
     lights.dir.castShadow = QSET[q].shadows;
     const lean = !!(QSET[q] && QSET[q].lean);
-    if (lights._lean !== lean) {
-      lights._lean = lean;
+    const lkey = lean + ':' + LOOK.light;
+    lights._leanB = lean;
+    if (lights._lean !== lkey) {
+      lights._lean = lkey;
+      if (!LOOK.light) { lights.dir.color.setHex(0xfff6ea); lights.dir.position.set(300, 780, 700); lights.hemi.groundColor.setHex(0x3a2030); lights.amb.color.setHex(0xfff4ea); if (lights.dir.shadow) lights.dir.shadow.radius = 1; }
       ['spot', 'neon', 'neon2', 'neon3', 'neon4', 'eyeSpot', 'flashB', 'flashC'].forEach(k => { if (lights[k]) lights[k].visible = !lean; });
       if (lean) lights.flashA.position.set(300, 170, 430); else lights.flashA.position.set(160, 120, 400);
     }
+    if (!LOOK.light) { lights.dir.color.setHex(0xfff6ea); lights.amb.color.setHex(0xfff4ea); }
     lights.dir.intensity = bonus ? 0.7 : (lean ? 1.5 : 1.35);
     lights.hemi.intensity = bonus ? 0.6 : (lean ? 1.05 : 0.9);
     lights.amb.intensity = lean ? 0.38 : 0.3;
+    if (LOOK.light) { // v2.5: one soft overhead key (warm white), a neutral sky fill, no coloured tube lights; the baked AO overlay grounds things
+      ['neon', 'neon2', 'neon3', 'neon4', 'eyeSpot'].forEach(k => { if (lights[k]) lights[k].visible = false; });
+      lights.dir.color.setHex(0xfff0de); lights.dir.position.set(260, 900, 560); lights.dir.intensity = bonus ? 0.8 : (lean ? 1.75 : 1.6);
+      lights.hemi.color.setHex(bonus ? 0x8a90b0 : 0xd8e0ee); lights.hemi.groundColor.setHex(0x1a1714); lights.hemi.intensity = bonus ? 0.55 : (lean ? 0.85 : 0.7);
+      lights.amb.color.setHex(0xf4efe8); lights.amb.intensity = lean ? 0.3 : 0.22;
+      if (lights.spot) { lights.spot.color.setHex(0xfff4e6); lights.spot.intensity = bonus ? 0.6 : 0.4; }
+      if (lights.dir.shadow) lights.dir.shadow.radius = 4;
+      return;
+    }
     lights.hemi.color.set(bonus ? 0x6a3a9a : (storm ? 0x8899bb : 0x9bb7ff));
     lights.spot.intensity = rain ? 0.35 : (bonus ? 1.0 : 0.55);
     lights.spot.color.set(bonus ? 0xffd23a : (storm ? 0x88a0ff : 0x88ddff));
   }
 
+  // v2.5 Golden Afterglow: after The Void the key/ambient warm to a soft gold and fade back (inserts handled in updateInserts)
+  const AG_GOLD = 0xf0c879;
+  function afterglowLights(k, bonus) {
+    R3.ag = bonus ? 0 : k; if (bonus || !(k > 0.002) || !lights.dir) return;
+    const c = _agC || (_agC = new THREE.Color(AG_GOLD));
+    lights.dir.color.lerp(c, 0.32 * k); lights.amb.color.lerp(c, 0.55 * k); lights.amb.intensity += 0.1 * k;
+    lights.hemi.color.lerp(c, 0.25 * k);
+  }
   function ensureBalls(n, q) {
     while (ballPool.length < n) {
       const g = makeEyeGroup(BALL_R, true);
       g.visible = false; scene.add(g); ballPool.push(g);
+      if (LOOK.sheen) { const cs = new THREE.Mesh(contactGeo(), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
+        cs.rotation.x = -Math.PI / 2; cs.renderOrder = 2; cs.visible = false; cs.name = 'contactShadow'; scene.add(cs); g.userData.cs = cs; }
       g.traverse(o => { if (o.material && o.material.isMeshStandardMaterial && !o.material.envMap && R3.envMap) { o.material.envMap = R3.envMap; o.material.needsUpdate = true; } }); // the eyeball keeps its glossy reflections on every tier
     }
   }
 
+  let _cTex = null, _cGeo = null, _iq = null, _ssO = null, _agC = null;
+  function contactTex() { if (_cTex) return _cTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.35, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); _cTex = new THREE.CanvasTexture(c); return _cTex; }
+  function contactGeo() { return _cGeo || (_cGeo = new THREE.PlaneGeometry(BALL_R * 3.4, BALL_R * 3.4)); }
   function updateBalls(G) {
     const balls = G.balls ? G.balls() : [], sk = G.starAmount ? G.starAmount() : 0;
     ensureBalls(Math.max(5, balls.length + 1), R3.quality);
     for (let i = 0; i < ballPool.length; i++) {
       const g = ballPool[i], b = balls[i];
-      if (!b) { g.visible = false; continue; }
+      const cs = g.userData.cs;
+      if (!b) { g.visible = false; if (cs) cs.visible = false; continue; }
       g.visible = true;
       const lift = b.state === 'ramp' ? 10 + 20 : (b.state === 'held' ? 6 : BALL_R);
       g.position.set(b.x, lift, b.y);
       const sc = b.state === 'held' ? 0.85 : (b.state === 'ramp' ? 1.15 : 1);
       g.scale.setScalar(sc);
-      lookEye(g, b.gx, b.gy, b.lid || 0);
+      const ss = b.ssLook || 0, bu = b.ssBlinkAt != null ? (G.clock - b.ssBlinkAt) / 0.26 : 9; // Skill Shot Peek blink: 0.26 s, always at least one frame closed
+      let bl = bu >= 0 && bu < 1 ? Math.sin(bu * Math.PI) : 0; if (b.ssBlinkAt != null && !b.ssBlinkShown) { bl = Math.max(bl, 0.85); b.ssBlinkShown = true; }
+      lookEye(g, b.gx, b.gy, Math.max(b.lid || 0, bl));
+      if (ss > 0.01 && sk <= 0.01 && camera) { // Skill Shot Peek: the waiting eye turns to face you, so its upward glance at the lit lane reads
+        const o = _ssO || (_ssO = new THREE.Object3D()); o.position.copy(g.position); o.lookAt(camera.position); g.quaternion.slerp(o.quaternion, Math.min(1, 0.22 * ss)); }
       if (sk > 0.01) starEye(g, sk, G.clock); else if (g.userData.starG && g.userData.starG.star.visible) starEye(g, 0, G.clock);
       if ((b.vx || b.vy) && sk <= 0.01) {
         const sp = Math.hypot(b.vx, b.vy);
         if (sp > 8) g.rotateOnWorldAxis(new THREE.Vector3(b.vy, 0, -b.vx).normalize(), (sp / BALL_R) * (1 / 60));
       }
       if (sk <= 0.01 && g.userData.q0) g.userData.q0.copy(g.quaternion);
+      if (g.userData.wet && g.userData.shine) g.userData.shine.position.copy(g.userData.shineOff).applyQuaternion((_iq || (_iq = new THREE.Quaternion())).copy(g.quaternion).invert()); // highlight stays put while the eye rolls
+      if (cs) { const up = b.state === 'ramp', hi = R3.quality === 'high';
+        cs.visible = true; cs.position.set(b.x + 2.5, up ? 0.62 : 0.62, b.y + 3); const k = up ? 1.6 : (b.state === 'held' ? 0.8 : 1); cs.scale.set(k, k, 1);
+        cs.material.opacity = (up ? 0.18 : (hi ? 0.42 : 0.6)); }
     }
   }
 
@@ -3277,7 +3657,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       const f = def.flippers[side], m = flips[side]; if (!f || !m) continue;
       m.rotation.y = -f.angle;
       { const u = m.userData; if (f.pressed && !u.pressed) u.flash = 1; u.pressed = !!f.pressed; u.flash = Math.max(0, u.flash - (dt || 0.016) * 4.5);
-        u.halo.material.opacity = 0.8 + 0.7 * u.flash + (f.pressed ? 0.1 : 0); u.bodyMat.emissiveIntensity = u.baseEmissive + 0.9 * u.flash; u.rubberMat.emissiveIntensity = 0.1 + 0.9 * u.flash; }
+        u.halo.material.opacity = (0.8 + 0.7 * u.flash + (f.pressed ? 0.1 : 0)) * (LOOK.pal ? 0.42 : 1); u.bodyMat.emissiveIntensity = u.baseEmissive + 0.9 * u.flash; u.rubberMat.emissiveIntensity = 0.1 + 0.9 * u.flash; }
       const line = m.userData.line, pos = m.userData.pos;
       if (!line || R3.quality === 'low') { if (line) line.material.opacity = 0; continue; }
       const arr = trails[side];
@@ -3415,7 +3795,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const prev = R3.quality;
     R3.quality = q;
     if (q === '2d') {
-      R3.active = false;
+      R3.active = false; lowVignette(false); try { document.body.classList.remove('look-modern'); } catch (e) {}
       const c = document.getElementById('game3d'); if (c) c.classList.add('off');
       return;
     }
@@ -3482,10 +3862,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const rec = QSET[R3.quality] || QSET.med;
     if (!rec.flashers) return;
     const map = { rain: 0x88ddff, stampede: 0xff9a3a, storm: 0xa0b8ff, rampcombo: 0x36e0ff, party: 0xff3d8b, jackpot: 0xffe27a, default: 0xffffff };
-    const col = new THREE.Color(map[kind] || map.default);
-    const p = power == null ? 1 : power;
+    const col = new THREE.Color(map[kind] || map.default); if (LOOK.pal) palColor(col, 0.8);
+    const p = (power == null ? 1 : power) * (LOOK.light ? 0.6 : 1);
     lights.flashA.color.copy(col); lights.flashB.color.copy(col); lights.flashC.color.copy(col);
-    lights.flashA.intensity = 3.2 * p * (lights._lean ? 2.1 : 1); lights.flashB.intensity = 2.6 * p; lights.flashC.intensity = 2.2 * p;
+    lights.flashA.intensity = 3.2 * p * (lights._leanB ? 2.1 : 1); lights.flashB.intensity = 2.6 * p; lights.flashC.intensity = 2.2 * p;
     lights._flash.t = 0.45 + 0.15 * p;
   }
   function tickFlash(dt, G) {
@@ -3494,10 +3874,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const rec = QSET[R3.quality] || QSET.med;
     if (ev && rec.flashers) {
       const map = { rain: 0x88ddff, stampede: 0xff9a3a, storm: 0xa0b8ff, rampcombo: 0x36e0ff };
-      const col = new THREE.Color(map[ev] || 0xffffff);
-      const pulse = 1.4 + 1.8 * Math.abs(Math.sin((G.clock || 0) * (ev === 'storm' ? 16 : 10)));
+      const col = new THREE.Color(map[ev] || 0xffffff); if (LOOK.pal) palColor(col, 0.8);
+      const pulse = (1.4 + 1.8 * Math.abs(Math.sin((G.clock || 0) * (ev === 'storm' ? 16 : 10)))) * (LOOK.light ? 0.55 : 1);
       lights.flashA.color.copy(col); lights.flashB.color.copy(col); lights.flashC.color.copy(col);
-      lights.flashA.intensity = pulse * (lights._lean ? 2.1 : 1); lights.flashB.intensity = pulse * 0.85; lights.flashC.intensity = pulse * 0.7;
+      lights.flashA.intensity = pulse * (lights._leanB ? 2.1 : 1); lights.flashB.intensity = pulse * 0.85; lights.flashC.intensity = pulse * 0.7;
       lights._flash.t = 0;
     } else if (lights._flash.t > 0) {
       lights._flash.t = Math.max(0, lights._flash.t - dt);
@@ -3539,6 +3919,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       const pars = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
       bloom = { src: null, a: null, b: null, w: 0, h: 0, pars };
       const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
+      // v2.5 Film Grade (final pass only). Order: scene (linear) + bloom -> ACES tone map -> grade A (gentle desaturation, warm highlights /
+      // cool shadows, in display-referred linear) -> sRGB encode -> grade B (light vignette + fine animated grain, in sRGB) -> dither.
+      bloom.grade = { value: LOOK.grade ? 1 : 0 }; bloom.gTime = { value: 0 };
+      const GU = 'uniform float uGrade; uniform float uGTime; ';
+      const GA = '\n if(uGrade>0.5){ vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,0.84); g*=mix(vec3(0.93,0.98,1.06),vec3(1.05,1.0,0.9),smoothstep(0.04,0.55,l)); gl_FragColor.rgb=g; }\n';
+      const GB = '\n if(uGrade>0.5){ vec2 q=(vUv-0.5)*vec2(1.0,0.82); gl_FragColor.rgb*=mix(0.8,1.0,smoothstep(0.62,0.18,length(q))); float n=fract(sin(dot(floor(gl_FragCoord.xy)+fract(uGTime*7.31)*vec2(97.0,57.0),vec2(12.9898,78.233)))*43758.5453)-0.5; float m=gl_FragColor.g; gl_FragColor.rgb+=n*0.034*(0.35+m*(1.0-m)*2.6); }\n';
+      const GBV = '\n if(uGrade>0.5){ vec2 q=(vUv-0.5)*vec2(1.0,0.82); gl_FragColor.rgb*=mix(0.8,1.0,smoothstep(0.62,0.18,length(q))); }\n'; // med: vignette only, no grain
+      const gfx = (f, lean) => f.replace('void main(){', GU + 'void main(){').replace('#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', '#include <tonemapping_fragment>\n' + GA + '#include <colorspace_fragment>\n' + (lean ? GBV : GB));
       bloom.bright = new THREE.ShaderMaterial({
         uniforms: { tDiffuse: { value: null }, threshold: { value: 0.62 } },
         vertexShader: vs,
@@ -3556,30 +3944,39 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
         fragmentShader: 'varying vec2 vUv; uniform sampler2D tDiffuse; uniform float threshold; uniform vec2 res; vec3 br(vec2 u){ vec3 c=texture2D(tDiffuse,u).rgb; float l=dot(c,vec3(0.3,0.59,0.11)); return c*smoothstep(threshold,threshold+0.22,l); } void main(){ vec2 s=vec2(1.0/res.x,0.0); vec3 c=br(vUv)*0.227; c+=br(vUv+s)*0.194; c+=br(vUv-s)*0.194; c+=br(vUv+s*2.0)*0.121; c+=br(vUv-s*2.0)*0.121; c+=br(vUv+s*3.0)*0.054; c+=br(vUv-s*3.0)*0.054; gl_FragColor=vec4(c,1.0); }'
       });
       bloom.mix = new THREE.ShaderMaterial({
-        uniforms: { tScene: { value: null }, tBloom: { value: null }, amount: { value: 0.85 } },
+        uniforms: { tScene: { value: null }, tBloom: { value: null }, amount: { value: 0.85 }, uGrade: bloom.grade, uGTime: bloom.gTime },
         vertexShader: vs,
         // v2.2: the scene is rendered linear into a render target (three skips tone mapping off-screen),
         // so ACES + exposure + sRGB output happen here, in the final pass. Tiny dither hides 8-bit banding.
-        fragmentShader: 'varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float amount; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec4 a=texture2D(tScene,vUv); vec4 b=texture2D(tBloom,vUv); vec3 c=a.rgb+b.rgb*amount; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }',
+        fragmentShader: gfx('varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float amount; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec4 a=texture2D(tScene,vUv); vec4 b=texture2D(tBloom,vUv); vec3 c=a.rgb+b.rgb*amount; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }'),
         toneMapped: true
       });
       // v2.2 lean: the vertical blur is folded into the final mix (5 taps on the quarter-res buffer): 3 passes total after the scene
       bloom.mixV = new THREE.ShaderMaterial({
-        uniforms: { tScene: { value: null }, tBloom: { value: null }, amount: { value: 0.85 }, res: { value: new THREE.Vector2(256, 512) } },
+        uniforms: { tScene: { value: null }, tBloom: { value: null }, amount: { value: 0.85 }, res: { value: new THREE.Vector2(256, 512) }, uGrade: bloom.grade, uGTime: bloom.gTime },
         vertexShader: vs,
-        fragmentShader: 'varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float amount; uniform vec2 res; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec2 s=vec2(0.0,1.5/res.y); vec3 b=texture2D(tBloom,vUv).rgb*0.32; b+=texture2D(tBloom,vUv+s).rgb*0.22; b+=texture2D(tBloom,vUv-s).rgb*0.22; b+=texture2D(tBloom,vUv+s*2.0).rgb*0.12; b+=texture2D(tBloom,vUv-s*2.0).rgb*0.12; vec3 c=texture2D(tScene,vUv).rgb+b*amount; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }',
+        fragmentShader: gfx('varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float amount; uniform vec2 res; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec2 s=vec2(0.0,1.5/res.y); vec3 b=texture2D(tBloom,vUv).rgb*0.32; b+=texture2D(tBloom,vUv+s).rgb*0.22; b+=texture2D(tBloom,vUv-s).rgb*0.22; b+=texture2D(tBloom,vUv+s*2.0).rgb*0.12; b+=texture2D(tBloom,vUv-s*2.0).rgb*0.12; vec3 c=texture2D(tScene,vUv).rgb+b*amount; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }', true),
         toneMapped: true
       });
       bloom.copy = new THREE.ShaderMaterial({
-        uniforms: { tDiffuse: { value: null } },
+        uniforms: { tDiffuse: { value: null }, uGrade: bloom.grade, uGTime: bloom.gTime },
         vertexShader: vs,
-        fragmentShader: 'varying vec2 vUv; uniform sampler2D tDiffuse; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec4 c=texture2D(tDiffuse,vUv); gl_FragColor=vec4(c.rgb,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }',
+        fragmentShader: gfx('varying vec2 vUv; uniform sampler2D tDiffuse; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec4 c=texture2D(tDiffuse,vUv); gl_FragColor=vec4(c.rgb,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }'),
         toneMapped: true
       });
       bloom.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       bloom.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bloom.copy);
       bloom.scene = new THREE.Scene(); bloom.scene.add(bloom.quad);
     } catch (e) { bloom = null; console.warn('[R3] bloom skipped', e); }
+  }
+  // low tier has no post pass. v2.5 measured a CSS blend vignette over the WebGL canvas at -20 fps on WebKit (compositor blend each
+  // frame), so on low the vignette is baked into the AO overlay texture instead (free) and this only cleans up an old element.
+  let lowVig = null;
+  function lowVignette(on) {
+    on = false;
+    if (!on && !lowVig) return;
+    if (!lowVig && renderer && renderer.domElement && renderer.domElement.parentNode) { lowVig = document.createElement('div'); lowVig.id = 'r3-grade-low'; lowVig.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 72% 80% at 50% 50%,rgba(0,0,0,0) 55%,rgba(6,8,14,0.34) 100%);mix-blend-mode:multiply;z-index:1;'; renderer.domElement.parentNode.insertBefore(lowVig, renderer.domElement.nextSibling); }
+    if (lowVig) { const cs = renderer.domElement.style; lowVig.style.left = cs.left || '0'; lowVig.style.top = cs.top || '0'; lowVig.style.width = cs.width || '100%'; lowVig.style.height = cs.height || '100%'; lowVig.style.inset = ''; lowVig.style.display = on ? 'block' : 'none'; }
   }
   function ensureBloomRT(w, h) {
     if (!bloom) return;
@@ -3610,6 +4007,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const tw = Math.max(64, Math.floor(rec.w * pr)), th = Math.max(64, Math.floor(rec.h * pr));
     const flags = QSET[R3.quality] || QSET.med;
     // v2.2: no bloom (low) -> draw straight to the canvas; three applies ACES + sRGB itself on the default framebuffer
+    if (bloom) { bloom.gTime.value = (performance.now() / 1000) % 1000; bloom.grade.value = LOOK.grade ? 1 : 0; const am = LOOK.pal ? 0.6 : 0.85; bloom.mix.uniforms.amount.value = am; bloom.mixV.uniforms.amount.value = am; }
+    lowVignette(!(bloom && flags.bloom) && LOOK.grade && R3.active);
     if (!bloom || !flags.bloom) { screenPass(); renderer.render(scene, camera); return; }
     try {
       ensureBloomRT(tw, th);
@@ -3646,7 +4045,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   function updatePlanar(G, rec) {
     const flags = QSET[R3.quality] || QSET.med;
-    if (!flags.planar || !renderer) return;
+    if (!flags.planar || !renderer || LOOK.print) return;
     // Affordable puddle trick: the puddle materials already use the env map (med/high).
     // A full mirrored-scene planar pass is reserved for high and runs every other frame at half res.
     if (R3.quality !== 'high') return;
@@ -3699,7 +4098,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function init() {
     R3.wanted = 'auto';
     const q = pickStartQuality();
-    if (q === '2d' || !window.THREE || !hasWebGL()) { R3.quality = '2d'; R3.active = false; const c = document.getElementById('game3d'); if (c) c.classList.add('off'); return false; }
+    if (q === '2d' || !window.THREE || !hasWebGL()) { R3.quality = '2d'; R3.active = false; try { document.body.classList.remove('look-modern'); } catch (e) {} const c = document.getElementById('game3d'); if (c) c.classList.add('off'); return false; }
     try {
       scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x050307, 4000, 8000);
       camera = new THREE.PerspectiveCamera(34, 1, 4, 4000);
@@ -3745,7 +4144,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   function frame(G, dt) {
     if (!R3.active || !renderer || !G) return;
-    try { document.body.classList.toggle('table-3d', !!R3.active); } catch (e) {}
+    try { document.body.classList.toggle('table-3d', !!R3.active); document.body.classList.toggle('look-modern', !!R3.active && LOOK.hud); } catch (e) {}
     applyViewport();
     tickFps(dt || 0.016);
     const q = R3.quality;
@@ -3756,6 +4155,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     else { scene.fog.near = 4000; scene.fog.far = 8000; }
     renderer.setClearColor(bonus ? 0x120814 : 0x120818, 1);
     setLights(q, bonus, storm, rain);
+    afterglowLights(G.afterglow ? G.afterglow() : 0, bonus);
     // show only the active table
     for (const k of Object.keys(tableGrp)) if (tableGrp[k]) tableGrp[k].visible = (k === G.tableName);
     const grp = ensureTable(G); bindTextures(grp);
@@ -3782,7 +4182,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     if (lights.neon2) lights.neon2.intensity = 0.45 + 0.25 * Math.cos((G.clock || 0) * 2.4);
     // baked neon pools breathe instead of real point lights (cheap: one additive quad)
     const gl = grp.userData.glow;
-    if (gl) gl.material.opacity = (bonus ? 0.42 : 0.4) + 0.05 * Math.sin((G.clock || 0) * 2.2) + Math.min(0.35, (G.giFlash || 0) * 0.35);
+    if (gl && !gl.userData.ao) gl.material.opacity = (bonus ? 0.42 : 0.4) + 0.05 * Math.sin((G.clock || 0) * 2.2) + Math.min(0.35, (G.giFlash || 0) * 0.35);
     updateCam(G, dt);
     const rec = tableView();
     updatePlanar(G, rec);
@@ -3807,6 +4207,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     return name;
   };
   R3.tagKick = function (done) { R3.tagFlare = done ? 1 : 0.5; if (done) eqBoost(1); };
+  R3._paintPrint = paintPrint; R3.look = LOOK; R3.PAL = PAL; R3.palHex = palHex;
+  R3.setLook = function (k, on) { if (!(k in LOOK)) return null; LOOK[k] = !!on; for (const g of ballPool) { scene.remove(g); if (g.userData.cs) scene.remove(g.userData.cs); } ballPool.length = 0; for (const n of Object.keys(tableGrp)) { if (tableGrp[n]) clearGroup(tableGrp[n]); delete tableGrp[n]; } lastQ = ''; if (bloom && bloom.grade) bloom.grade.value = LOOK.grade ? 1 : 0; if (lights) lights._style = null; if (BP.R) BP.R.hudKey = null; return LOOK[k]; };
   R3._eq = eqS; R3._eqU = eqU; R3._balls = () => ballPool; R3._crown = () => crownPlate;
   Object.assign(R3, { _lights: lights, _bloomRef: () => bloom, init, resize, frame, setQuality, startCam, project, flippersVisible, canvas, playCam, hasWebGL, isPhone, flash, QSET, cabinetCam, domeCam, wetCam, skillCam, wizardCam, camLock: null, fullFrame: false });
   BP.R3 = R3; window.R3 = R3;
@@ -3871,7 +4273,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       kickbackLit: true, charsLit: [false, false, false, false], multiballLit: false, multiballActive: false, jackpotLit: false, superLit: false, jackpots: 0,
       missionLit: false, missionIdx: 0, mission: null, missionsDone: [false, false, false, false], missionRound: 0, beastLeft: 0,
       comboN: 0, lastShot: -9, nextBonusAt: nextLadder(0), bonusCount: 0, bonusLeft: 0, bonusDuration: 19,
-      tiltMeter: 0, tiltWarn: 0, tilted: false, serveQueue: 0, ballSaveUntil: 0, savePending: true, skillActive: false, skillLane: 0,
+      tiltMeter: 0, tiltWarn: 0, tilted: false, serveQueue: 0, ballSaveUntil: 0, savePending: true, skillActive: false, skillLane: 0, agAt: -99, headStart: 0,
       tag: { n: 0, rounds: 0, at: -9, doneAt: -9, clearAt: 0, spr: -1 }, wizardActive: false, wizardLeft: 0, wizardReady: false,
       ballStats: newBallStats(), dropResetAt: 0, rampCount: 0, giFlash: 0, trans: null, endBallAt: 0, tableName: 'main', gameTime: 0,
       beastsAwake: [false, false, false, false], partyCount: 0, partyUntil: 0, dailyPending: null,
@@ -3948,6 +4350,35 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   // ---------- v2.4 Starstruck Pupil ----------
   // On a Super Jackpot or the start of Wizard Mode the eyeball's pupil briefly becomes a sparkly star, then goes back to normal (both tables).
   const STAR_DUR = 2.2;
+  // v2.5 Golden Afterglow: 0..1, soft gold that fades over AG_DUR after coming back from The Void
+  const AG_DUR = 4.5;
+  G.afterglow = () => { const a = G.gameTime - (G.agAt == null ? -99 : G.agAt); if (G.tableName !== 'main' || a < 0 || a > AG_DUR) return 0; const u = a / AG_DUR, rise = Math.min(1, a / 0.35); return rise * (1 - u) * (1 - u) * (1 + 2 * u); };
+  // v2.5 Stats Locker: lifetime totals on this device (localStorage)
+  const LIFE_KEY = 'beastPinball.lifetime.v1', LIFE_KEYS = ['games', 'voids', 'parties', 'bestCombo', 'tagged'];
+  const LIFE = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem(LIFE_KEY) || '{}') || {}; } catch (e) { o = {}; } const d = {}; for (const k of LIFE_KEYS) d[k] = Math.max(0, Math.floor(+o[k] || 0)) || 0; return d; })();
+  function lifeSave() { try { localStorage.setItem(LIFE_KEY, JSON.stringify(LIFE)); } catch (e) {} }
+  function life(k, n) { if (G.mode !== 'play') return; LIFE[k] += (n == null ? 1 : n); lifeSave(); }
+  function lifeMax(k, v) { if (G.mode !== 'play' || !(v > LIFE[k])) return; LIFE[k] = v; lifeSave(); }
+  const lifeFmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.floor(n / 1e3) + 'K' : String(n);
+  function refreshLocker() {
+    const el = document.getElementById('locker'); if (!el) return;
+    for (const k of LIFE_KEYS) { const v = el.querySelector('[data-k="' + k + '"]'); if (v) v.textContent = k === 'bestCombo' ? (LIFE[k] >= 2 ? LIFE[k] + 'X' : '\u2013') : lifeFmt(LIFE[k]); }
+    el.classList.toggle('fresh', LIFE.games === 0); fitLocker();
+  }
+  // never let the card make the title menu scroll: full card, then one compact line, then hidden
+  function fitLocker() {
+    const el = document.getElementById('locker'), st = document.getElementById('start'), pn = st && st.querySelector('.panel'); if (!el || !pn || st.classList.contains('hidden')) return;
+    const over = () => pn.scrollHeight > pn.clientHeight + 1, wide = () => { const dl = el.querySelector('dl'); return dl.scrollWidth > dl.clientWidth + 1; };
+    el.classList.remove('c1', 'c2'); if (!over()) return;
+    el.classList.add('c1'); if (!over() && !wide()) return;
+    el.classList.add('c2');
+  }
+  G.fitLocker = fitLocker; window.addEventListener('resize', () => fitLocker());
+  G.lifetime = () => ({ ...LIFE });
+  // v2.5 Hide and Seek head start: one pending bonus for the next game (never stacks)
+  const HS_KEY = 'beastPinball.headStart', HEAD_START = 25000;
+  const hsPending = () => { try { return localStorage.getItem(HS_KEY) === '1'; } catch (e) { return !!G._hsMem; } };
+  const hsSet = v => { G._hsMem = v; try { if (v) localStorage.setItem(HS_KEY, '1'); else localStorage.removeItem(HS_KEY); } catch (e) {} };
   G.starAmount = () => { const a = G.clock - G.starT0; if (a < 0 || a > STAR_DUR) return 0; return Math.min(1, a / 0.2, (STAR_DUR - a) / 0.4); };
   function starTrigger(why) { G.starT0 = G.clock; G.starWhy = why; G.stats.stars = (G.stats.stars || 0) + 1; AU.play('star'); }
   // ---------- v2.4 Toy Bop ----------
@@ -4083,7 +4514,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     if (G.beastsAwake.every(Boolean)) beastParty();
   }
   function beastParty() {
-    G.partyCount++; G.stats.parties++;
+    G.partyCount++; G.stats.parties++; life('parties');
     const v = add(Math.min(200000, 75000 + 25000 * (G.partyCount - 1)));
     G.partyUntil = G.gameTime + PARTY_SECS;
     G.msg('BEAST PARTY', BP.fmt(v), PARTY_SECS, { now: true }); AU.play('drum'); AU.play('shutter');
@@ -4204,6 +4635,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function shot(name) {
     if (name !== 'ORBIT') G.coq.n = 0; // Coqui Chorus: five left orbits in a ROW
     if (G.clock - G.lastShot < 4) G.comboN++; else G.comboN = 1;
+    if (G.comboN >= 2) lifeMax('bestCombo', G.comboN);
     G.lastShot = G.clock;
     chEvent('combo', G.comboN);
     if (G.comboN >= 2) { const v = add(25000 * G.comboN); G.msg(G.comboN + 'X COMBO', BP.fmt(v), 1.4); AU.play('combo', { rate: Math.pow(2, Math.min(5, G.comboN - 2) * 2 / 12) }); }
@@ -4374,7 +4806,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   // ---------- bonus table teleport ----------
   function teleport(label, x, y, swap) { G.trans = { p: 0, label, x, y, swap, swapped: false }; AU.play(label === 'TELEPORT!' ? 'teleport' : 'welcome'); }
   function enterBonus(b) {
-    G.stats.bonusEntered++; G.bonusCount++; G.nextBonusAt = nextLadder(G.bonusCount); chEvent('void');
+    G.stats.bonusEntered++; life('voids'); G.bonusCount++; G.nextBonusAt = nextLadder(G.bonusCount); chEvent('void');
     teleport('TELEPORT!', b.x, b.y, () => {
       G.tables.main.world.balls = [];
       G.tableName = 'bonus'; G.bonusLeft = G.bonusDuration; G.voidTickSec = 0;
@@ -4389,7 +4821,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
   function exitBonus() {
     const b0 = G.tables.bonus.world.balls[0] || { x: 280, y: 400 };
     teleport('BACK TO THE TABLE', b0.x, b0.y, () => {
-      G.stats.bonusExited++;
+      G.stats.bonusExited++; G.agAt = G.gameTime; // Golden Afterglow starts as the ball comes home
       G.nextBonusAt = Math.max(G.nextBonusAt, Math.ceil((G.score + 250000) / 50000) * 50000); // never chain teleports back-to-back
       G.tables.bonus.world.balls = []; G.tableName = 'main';
       const b = new BP.Ball(MD.scoop.x, MD.scoop.y); b.state = 'held'; b.heldUntil = G.gameTime + 1.4; b.noAward = true;
@@ -4621,7 +5053,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     AU.play('spray', { x: L.x });
     R.particle(L.x, L.y, L.col, 14, 150); if (T.n < 5) R.popup(L.x, L.y - 36, 'TAG ' + TAG_WORD[i], L.col);
     if (T.n < 5) { G.msg('TAG ' + TAG_WORD[i], TAG_WORD.split('').map((c, k) => k < T.n ? c : '_').join(' '), 1.2); if (is3dTable() && BP.R3 && BP.R3.tagKick) BP.R3.tagKick(false); return; }
-    const v = add(Math.min(400000, 200000 + 50000 * T.rounds)); T.rounds++; G.stats.tagged++; T.doneAt = G.clock; T.clearAt = G.clock + 3.4;
+    const v = add(Math.min(400000, 200000 + 50000 * T.rounds)); T.rounds++; G.stats.tagged++; life('tagged'); T.doneAt = G.clock; T.clearAt = G.clock + 3.4;
     G.msg('TAGGED', BP.fmt(v), 3, { now: true }); AU.play('tagged'); G.giFlash = 1; G.giColor = '255,61,139'; R.shake = 7;
     for (const l of TAG_LETTERS) R.particle(l.x, l.y, l.col, 12, 260);
     R.popup(280, 700, 'TAGGED ' + BP.fmt(v), '#ffd23a');
@@ -4696,8 +5128,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   // ---------- game flow ----------
   function startGame() {
-    AU.init(); resetGameState(); G.mode = 'play'; G.stats.games++; G.dmdColor = null; if (G.playerCount === 2) { pSave(0); pSave(1); G.cur = 0; G.round = 1; G.stats.games2p = (G.stats.games2p || 0) + 1; }
+    AU.init(); resetGameState(); G.mode = 'play'; G.stats.games++; life('games'); G.dmdColor = null;
+    if (hsPending()) { hsSet(false); G.score = HEAD_START; G.headStart = HEAD_START; } // Hide and Seek head start (both players in Pass & Play)
+    if (G.playerCount === 2) { pSave(0); pSave(1); G.cur = 0; G.round = 1; G.stats.games2p = (G.stats.games2p || 0) + 1; }
     hideAll(); startBall(); AU.play('start'); AU.startMusic('main'); R.pixSprites();
+    if (G.headStart) G.msg('HEAD START', '+' + BP.fmt(G.headStart), 2.2);
   }
   function gameOver() {
     const two = G.playerCount === 2; if (two) pSave(G.cur);
@@ -4773,8 +5208,100 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
 
   // ---------- UI overlays ----------
   const $ = id => document.getElementById(id);
-  function hideAll() { for (const el of document.querySelectorAll('.overlay')) el.classList.add('hidden'); }
-  function showStart() { hideAll(); G.mode = 'attract'; $('start').classList.remove('hidden'); refreshScores(); syncPlayerButtons(); refreshCrown(); const last = urlForce2d() ? '2d' : rememberedTable(); syncTableButtons(last || '3d'); const btn = $(last === '2d' ? 'btn-play-2d' : 'btn-play-3d'); if (btn) try { btn.focus({ preventScroll: true }); } catch (e) {} if (last === '3d' && BP.R3 && BP.R3.active) cinematic('title', { dur: 1.2 }); }
+  function hideAll() { for (const el of document.querySelectorAll('.overlay')) el.classList.add('hidden'); hsStop(); }
+  // ---------- v2.5 Hide and Seek (title screen) ----------
+  // Idle on the title screen and the eyeball hides behind one of the real crew toys, peeking out now and then.
+  // Tap that toy: it winks, the eye winks back, and the next game starts with a small head start.
+  const HS_IDLE = 7000, HSK = { state: 'off', idx: -1, last: -1, idleAt: 0, t0: 0, found: false, el: null, cv: null, eye: null, edge: {}, cyc: 0 };
+  function hsBump() { if (HSK.state === 'wait') HSK.idleAt = performance.now(); }
+  function hsArm() { hsStop(); HSK.state = 'wait'; HSK.idleAt = performance.now(); HSK.found = false; }
+  function hsStop() {
+    HSK.state = 'off'; HSK.idx = -1;
+    if (HSK.el) { HSK.el.classList.remove('out', 'found'); HSK.el.style.display = 'none'; }
+    document.querySelectorAll('.crew img').forEach(i => i.classList.remove('hs-hide', 'wink'));
+  }
+  function hsEdges(img) { // opaque extents of the toy art at head height, so the eye tucks right behind the silhouette
+    const key = img.getAttribute('data-char'); if (HSK.edge[key]) return HSK.edge[key];
+    let e = { l: 0.18, r: 0.82, top: 0.06 };
+    try {
+      const W = 96, H = Math.max(1, Math.round(96 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, row = Math.round(H * 0.34);
+      let l = -1, r = -1, top = -1; for (let i = 0; i < W; i++) if (d[(row * W + i) * 4 + 3] > 120) { if (l < 0) l = i; r = i; }
+      const cx = Math.round(W / 2); for (let j = 0; j < H; j++) if (d[(j * W + cx) * 4 + 3] > 120) { top = j; break; }
+      if (l >= 0) e = { l: l / W, r: (r + 1) / W, top: Math.max(0, top) / H };
+    } catch (err) {}
+    return (HSK.edge[key] = e);
+  }
+  function hsEl() {
+    if (HSK.el) return HSK.el;
+    const crew = document.querySelector('#start .crew'); if (!crew) return null;
+    const el = document.createElement('div'); el.className = 'hs-eye'; el.setAttribute('aria-hidden', 'true'); el.style.display = 'none';
+    const cv = document.createElement('canvas'); el.appendChild(cv); crew.appendChild(el);
+    HSK.el = el; HSK.cv = cv; HSK.eye = new BP.Ball(0, 0); HSK.eye.irisSpin = 0.6;
+    crew.addEventListener('click', e => { const img = e.target.closest && e.target.closest('img[data-char]'); if (img) hsTap(img); });
+    return el;
+  }
+  function hsDrawEye(wink) {
+    const cv = HSK.cv; if (!cv) return; const r = Math.max(5, Math.round(cv.clientWidth / 2 - 3) || 14), dpr = Math.min(2, window.devicePixelRatio || 1), S = (r + 3) * 2;
+    if (cv.width !== Math.round(S * dpr)) { cv.width = cv.height = Math.round(S * dpr); }
+    const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, S, S);
+    BP.drawEye(x, HSK.eye, S / 2, S / 2, r, { wink: wink || 0 });
+  }
+  function hsPlace() {
+    const el = hsEl(), imgs = document.querySelectorAll('#start .crew img'), img = imgs[HSK.idx]; if (!el || !img) return false;
+    const w = img.offsetWidth, h = img.offsetHeight; if (!w || !h) return false;
+    const E = hsEdges(img), n = imgs.length, side = HSK.idx === 0 ? -1 : HSK.idx === n - 1 ? 1 : 0, er = Math.max(6, Math.round(h * 0.11));
+    const cx = img.offsetLeft + w / 2, top = img.offsetTop;
+    el.style.width = el.style.height = (er * 2 + 6) + 'px';
+    let hx, hy, ox, oy; // hidden spot (behind the body) and peek spot (just past the silhouette edge)
+    if (side) { hy = top + h * 0.34; hx = cx; ox = img.offsetLeft + w * (side < 0 ? E.l : E.r) + side * er * 0.55; oy = hy - er * 0.2; }
+    else { hx = cx; hy = top + h * Math.max(0.3, E.top + 0.2); ox = cx + er * 0.15; oy = top + h * E.top - er * 0.45; }
+    el.style.left = (hx - er - 3) + 'px'; el.style.top = (hy - er - 3) + 'px';
+    el.style.setProperty('--hs-dx', (ox - hx) + 'px'); el.style.setProperty('--hs-dy', (oy - hy) + 'px');
+    HSK.side = side; HSK.eye.gx = side ? side * 0.55 : 0.1; HSK.eye.gy = side ? 0.05 : -0.2;
+    return true;
+  }
+  function hsStart(idx) {
+    const imgs = document.querySelectorAll('#start .crew img'); if (!imgs.length || $('start').classList.contains('hidden')) return;
+    let i = idx; if (i == null || i < 0) { do { i = Math.floor(Math.random() * imgs.length); } while (imgs.length > 1 && i === HSK.last); }
+    HSK.idx = i; HSK.last = i; HSK.state = 'hiding'; HSK.t0 = performance.now(); HSK.cyc = -1;
+    imgs.forEach((im, k) => im.classList.toggle('hs-hide', k === i));
+    if (!hsPlace()) { HSK.state = 'wait'; HSK.idleAt = performance.now(); return; }
+    HSK.el.style.display = ''; HSK.el.classList.remove('out', 'found'); hsDrawEye(0);
+  }
+  function hsTick(now) {
+    if (G.mode !== 'attract' || $('start').classList.contains('hidden')) { if (HSK.state !== 'off' && G.mode !== 'attract') hsStop(); return; }
+    if (HSK.state === 'wait') { if (!HSK.found && now - HSK.idleAt > HS_IDLE) hsStart(); return; }
+    if (HSK.state === 'hiding') { // 4.6 s loop: tuck away 1.6 s, peek out 3 s (look around, one blink)
+      const u = ((now - HSK.t0) / 1000) % 4.6, c = Math.floor((now - HSK.t0) / 4600), out = u > 1.6, e = HSK.eye;
+      if (c !== HSK.cyc) { HSK.cyc = c; hsPlace(); }
+      HSK.el.classList.toggle('out', out);
+      if (out) { const v = u - 1.6, s = HSK.side || 1; e.gx = HSK.side ? s * (v < 1.4 ? 0.55 : 0.1) : (v < 1.4 ? -0.35 : 0.35); e.gy = HSK.side ? (v < 1.4 ? 0.05 : 0.3) : -0.25; e.blink = v > 2.0 && v < 2.25 ? Math.sin((v - 2.0) / 0.25 * Math.PI) : 0; }
+      else e.blink = 0;
+      if (out || HSK.el._b !== e.blink) { HSK.el._b = e.blink; hsDrawEye(0); }
+      return;
+    }
+    if (HSK.state === 'found') {
+      const v = (now - HSK.t0) / 1000, e = HSK.eye; e.gx = 0; e.gy = 0.15;
+      hsDrawEye(v < 0.9 ? Math.sin(Math.min(1, v / 0.9) * Math.PI) : 0);
+      if (v > 2.6) { HSK.el.classList.remove('out', 'found'); }
+      if (v > 3.2) { HSK.el.style.display = 'none'; HSK.state = 'wait'; HSK.idleAt = now; document.querySelectorAll('.crew img').forEach(i => i.classList.remove('hs-hide')); }
+    }
+  }
+  function hsTap(img) {
+    const imgs = [...document.querySelectorAll('#start .crew img')], i = imgs.indexOf(img);
+    if (HSK.state !== 'hiding' || i !== HSK.idx) return false;
+    AU.init(); AU.play('wink');
+    HSK.state = 'found'; HSK.found = true; HSK.t0 = performance.now(); HSK.el.classList.add('out', 'found');
+    img.classList.remove('wink'); void img.offsetWidth; img.classList.add('wink'); setTimeout(() => img.classList.remove('wink'), 900);
+    const had = hsPending(); hsSet(true);
+    const note = $('hs-note'); if (note) { note.textContent = had ? 'Found you again! Your head start is still waiting: +' + BP.fmt(HEAD_START) + ' next game' : 'Found it! Head start: +' + BP.fmt(HEAD_START) + ' next game'; note.classList.remove('hidden'); fitLocker(); }
+    G.stats.hideSeek = (G.stats.hideSeek || 0) + 1;
+    return true;
+  }
+  function hsNote() { const note = $('hs-note'); if (note) { const p = hsPending(); note.textContent = p ? 'Head start ready: +' + BP.fmt(HEAD_START) + ' next game' : ''; note.classList.toggle('hidden', !p); fitLocker(); } }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => window.addEventListener(t, hsBump, { passive: true, capture: true }));
+  function showStart() { hsNote(); hideAll(); G.mode = 'attract'; $('start').classList.remove('hidden'); refreshScores(); syncPlayerButtons(); refreshCrown(); refreshLocker(); hsArm(); const last = urlForce2d() ? '2d' : rememberedTable(); syncTableButtons(last || '3d'); const btn = $(last === '2d' ? 'btn-play-2d' : 'btn-play-3d'); if (btn) try { btn.focus({ preventScroll: true }); } catch (e) {} if (last === '3d' && BP.R3 && BP.R3.active) cinematic('title', { dur: 1.2 }); setTimeout(fitLocker, 300); setTimeout(fitLocker, 1200); }
   const fmtSecs = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
   async function refreshDaily(highlight) {
     const day = dayKey(), c = challengeFor(day);
@@ -4783,6 +5310,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const top = G.dailyCache[0];
     $('daily-best').textContent = top ? 'Best today: ' + top.name + ' ' + BP.fmt(top.score) : 'Nobody has finished it today. Be the first!';
     $('board-daily-name').textContent = c.name;
+    try { fitLocker(); } catch (e) {}
     const ol = $('daily-list'); ol.innerHTML = '';
     if (!G.dailyCache.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No finishers yet today (' + G.dailyStore.label.toLowerCase() + ')'; ol.appendChild(li); }
     G.dailyCache.forEach((e, i) => { const li = document.createElement('li'); if (highlight && e.name === highlight.name && e.score === highlight.score) li.className = 'me'; li.innerHTML = `<span class="rk">${i + 1}</span><span class="nm"></span><span class="tm">${fmtSecs(e.secs)}</span><span class="sc">${BP.fmt(e.score)}</span>`; li.querySelector('.nm').textContent = e.name; ol.appendChild(li); });
@@ -4924,6 +5452,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     b.classList.toggle('picked', mode === '3d');
     a.setAttribute('aria-pressed', mode === '2d' ? 'true' : 'false');
     b.setAttribute('aria-pressed', mode === '3d' ? 'true' : 'false');
+    try { document.body.classList.toggle('look-modern', mode === '3d' && !!(BP.R3 && BP.R3.look && BP.R3.look.hud)); } catch (e) {} try { fitLocker(); } catch (e) {} // v2.5: modern menu with the 3D table, Old School keeps its menu
   }
   function focusTable(mode) {
     const el = $(mode === '2d' ? 'btn-play-2d' : 'btn-play-3d');
@@ -5179,10 +5708,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
       if (n === 32) acc = 0;
     }
     frameFx(dt);
+    if (HSK.state !== 'off') hsTick(now);
     try { updateDMD(); R.frame(G, G.paused ? 0 : dt); } catch (err) { logErr(err); }
     requestAnimationFrame(loop);
   }
   function safeStep() { try { if (G.mode === 'play') step(); } catch (err) { logErr(err); } }
+  const SS_PER = 3.4;
   function frameFx(dt) {
     for (const t of Object.values(G.tables)) { for (const b of t.def.bumpers) { b.flash = Math.max(0, (b.flash || 0) - dt * 4); b.beatFlash = Math.max(0, (b.beatFlash || 0) - dt * 2.2); } for (const s of t.def.slings) s.seg.flash = Math.max(0, (s.seg.flash || 0) - dt * 5); if (t.def.core) t.def.core.flash = Math.max(0, (t.def.core.flash || 0) - dt * 3); }
     G.heartPulse = G.paused || G.mode !== 'play' ? 0 : Math.max(0, G.heartPulse - dt * (G.heartDanger ? 1.6 : 4)); // fades fast once the ball is saved
@@ -5197,7 +5728,15 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     const D = G.def(), wl = G.winkLook();
     for (const b of G.balls()) {
       let look = null;
-      if (b.state === 'held') look = [280, 1200];
+      const ssW = G.skillActive && G.mode === 'play' && G.tableName === 'main' && b.state === 'play' && inLane(b) && b.y > 930 && Math.hypot(b.vx, b.vy) < 40;
+      if (ssW) { // v2.5 Skill Shot Peek: resting on the plunger, the eye glances up at the lit skill lane and blinks
+        const ph0 = (b.ssT || 0) % SS_PER; b.ssT = (b.ssT || 0) + dt; const ph = b.ssT % SS_PER, on = ph > 0.7 && ph < 2.2;
+        if (ph0 < 1.55 && ph >= 1.55) { b.blink = 1; b.ssBlinkAt = G.clock; b.ssBlinkShown = false; G.ssBlinks = (G.ssBlinks || 0) + 1; }
+        b.ssLook = (b.ssLook || 0) + ((on ? 1 : 0) - (b.ssLook || 0)) * Math.min(1, dt * 7);
+        if (on) { const ln = G.tables.main.def.lanes[G.skillLane] || G.tables.main.def.lanes[0]; look = [ln.x, ln.y]; G.ssGlance = G.clock; }
+      } else if (b.ssT || b.ssLook) { b.ssT = 0; b.ssLook = Math.max(0, (b.ssLook || 0) - dt * 4); }
+      if (look) {}
+      else if (b.state === 'held') look = [280, 1200];
       else if (Math.hypot(b.vx, b.vy) < 260) {
         let best = 1e9; const targets = [...D.bumpers, ...(D.chars || []).map(c => c.col), ...(D.eyes || []).filter(e => e.alive)];
         for (const o of targets) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < best) { best = d; look = [o.x, o.y]; } }
@@ -5226,6 +5765,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAAA2IEX0AAAAAOrmoCYBE09wd
     quality() { return BP.R3 && BP.R3.active ? BP.R3.quality : '2d'; }, fps() { return BP.R3 && BP.R3.active ? BP.R3.fps : 60; }, cam() { return BP.R3 && BP.R3.active ? BP.R3.cam : '2d'; },
     flippersVisible() { return !BP.R3 || !BP.R3.active || BP.R3.flippersVisible(G); }, R3: () => BP.R3,
     startTable, loadThree, tableMode: rememberedTable, TABLE_KEY,
+    lifetime: () => G.lifetime(), refreshLocker, afterglow: () => G.afterglow(), headStartPending: hsPending, setHeadStart: hsSet, HEAD_START,
+    hideSeek: { st: () => ({ state: HSK.state, idx: HSK.idx, found: HSK.found, out: !!(HSK.el && HSK.el.classList.contains('out')) }), start: i => hsStart(i), tap: i => hsTap(document.querySelectorAll('#start .crew img')[i]), setIdle: ms => { HSK.idleAt = performance.now() - ms; } },
     startWizard, endWizard, applyFeel3d, is3dTable, haptic, nudge,
     setPlayers: n => G.setPlayers(n), pSave, pLoad, nextTurn, melodyTick, coquiOrbit, coquiFeat, starTrigger, startBop, bopTick, crownURL,
   };

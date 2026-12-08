@@ -192,6 +192,102 @@ body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .s
 .entry-2p.hidden { display: none; }
 @media (max-height: 700px) { .players-pick { margin-top: 6px; } .pl-btn { padding: 6px 8px; font-size: 13px; } .pl-btn small { display: inline; margin-left: 4px; } .players-note { display: none; } .crown-pill { margin-bottom: 6px; } .crown-ico { height: 24px; width: 32px; } }
 @media (max-height: 600px) { .pl-btn { padding: 4px 6px; font-size: 12px; } .crown-pill { margin: -2px auto 4px; padding: 0 10px 0 4px; font-size: 11px; } .crown-ico { height: 20px; width: 27px; } }
+
+/* ---- v2.5: minimal modern look for the 3D table's menus and overlays (body.look-modern is set only while the 3D table runs with
+   the modern HUD; Old School / 2D keeps everything above). Palette: ink #121a2a, amber #d8a25a, olive #8c9668, bone #ece6da. ---- */
+body.look-modern { --ink: #121a2a; --amber: #d8a25a; --olive: #a3ad7c; --bone: #ece6da; --steel: #9fb2c6; --hair: rgba(236,230,218,.18);
+  --sans: "Helvetica Neue", Helvetica, "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+body.look-modern .overlay { background: rgba(8,11,18,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+body.look-modern #start { background: rgba(8,11,18,.66); }
+body.look-modern.table-3d #start { background: rgba(8,11,18,.22); }
+body.look-modern .panel, body.look-modern.table-3d #start .panel { background: linear-gradient(180deg, rgba(30,38,54,.74), rgba(14,19,30,.82)); border: 1px solid var(--hair); border-radius: 18px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-family: var(--sans); }
+body.look-modern .crew img { filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); animation-duration: 4s; }
+body.look-modern .logo span { font: 700 54px/1 var(--sans); letter-spacing: 12px; margin-right: -12px; background: none; -webkit-text-fill-color: var(--bone); color: var(--bone); filter: none; }
+body.look-modern .logo em { font: 300 22px/1.4 var(--sans); font-style: normal; letter-spacing: 14px; margin-right: -14px; text-transform: uppercase; color: var(--amber); text-shadow: none; }
+body.look-modern .by { font: 500 14px/1 var(--sans); font-style: normal; letter-spacing: 4px; background: none; -webkit-text-fill-color: var(--bone); color: var(--bone); filter: none; opacity: .9; }
+body.look-modern .tag { font: 400 13px/1.4 var(--sans); letter-spacing: .4px; color: rgba(236,230,218,.72); opacity: 1; }
+body.look-modern .credit { font: 400 12px/1.4 var(--sans); letter-spacing: .6px; color: rgba(236,230,218,.62); opacity: 1; }
+body.look-modern h2 { font: 600 17px var(--sans); letter-spacing: 3px; text-transform: uppercase; color: var(--bone); text-shadow: none; }
+body.look-modern button { font: 500 13.5px var(--sans); letter-spacing: 1.2px; color: var(--bone); border: 1px solid var(--hair); background: rgba(255,255,255,.04); box-shadow: none; border-radius: 10px; }
+body.look-modern button:hover { border-color: rgba(236,230,218,.4); }
+body.look-modern button.big, body.look-modern .table-btn.table3d { color: var(--ink); background: var(--amber); border: 1px solid var(--amber); box-shadow: none; font-weight: 600; }
+body.look-modern .table-btn.school { color: var(--bone); background: rgba(255,255,255,.04); border: 1px solid var(--hair); box-shadow: none; }
+body.look-modern .table-btn.picked, body.look-modern .table-btn.school.picked { box-shadow: 0 0 0 1px var(--bone) inset; }
+body.look-modern .table-btn.table3d.picked { box-shadow: 0 0 0 2px rgba(236,230,218,.9) inset; }
+body.look-modern .table-btn:active, body.look-modern button.big:active { transform: translateY(1px); box-shadow: none; }
+body.look-modern .table-btn:focus-visible, body.look-modern .pl-btn:focus-visible { outline: 1px solid var(--amber); }
+body.look-modern .pl-btn { font: 500 13px var(--sans); color: var(--bone); border: 1px solid var(--hair); background: rgba(255,255,255,.03); }
+body.look-modern .pl-btn small { font: 400 10px var(--sans); letter-spacing: 1.4px; }
+body.look-modern .pl-btn.picked { color: var(--bone); border-color: var(--amber); background: rgba(216,162,90,.16); box-shadow: none; }
+body.look-modern .players-note { font: 400 11px/1.3 var(--sans); color: var(--steel); }
+body.look-modern .daily { border: 1px solid var(--hair); background: rgba(255,255,255,.03); font-family: var(--sans); }
+body.look-modern .daily .dl, body.look-modern .dh { font: 500 10px var(--sans); letter-spacing: 2.4px; color: var(--amber); }
+body.look-modern .daily .dn { font: 600 16px var(--sans); letter-spacing: 1px; color: var(--bone); }
+body.look-modern .daily .dd { font-weight: 400; }
+body.look-modern .crown-pill { font: 500 12px/1.2 var(--sans); font-style: normal; color: var(--amber); border: 1px solid rgba(216,162,90,.5); background: rgba(216,162,90,.06); }
+body.look-modern .crown-pill b { color: var(--bone); text-shadow: none; }
+body.look-modern .rival { font: 500 12px/1.25 var(--sans); font-style: normal; letter-spacing: 1.2px; color: var(--steel); border: 1px solid rgba(159,178,198,.5); background: transparent; text-shadow: none; }
+body.look-modern .rival.top { color: var(--amber); border-color: rgba(216,162,90,.6); text-shadow: none; }
+body.look-modern .board { font: 500 16px var(--sans); }
+body.look-modern .board li { background: rgba(255,255,255,.03); }
+body.look-modern .board li:nth-child(1) { color: var(--amber); } body.look-modern .board li:nth-child(2) { color: var(--bone); } body.look-modern .board li:nth-child(3) { color: #c9b89c; }
+body.look-modern .board li.me { background: rgba(216,162,90,.16); outline: 1px solid rgba(216,162,90,.7); animation: none; }
+body.look-modern #board-list li:nth-child(1) { box-shadow: inset 2px 0 0 var(--amber); }
+body.look-modern .final { font: 300 40px var(--sans); color: var(--bone); text-shadow: none; }
+body.look-modern input#entry-name { font: 500 26px var(--sans); border: 1px solid rgba(216,162,90,.7); background: rgba(10,14,22,.8); color: var(--bone); }
+body.look-modern .keys td:first-child { color: var(--amber); font-weight: 500; }
+body.look-modern kbd { background: rgba(255,255,255,.06); border: 1px solid var(--hair); }
+body.look-modern .bh-sub, body.look-modern .hero figcaption { font: 500 11px/1 var(--sans); font-style: normal; color: var(--amber); text-shadow: none; }
+body.look-modern .board-head .hero-in, body.look-modern .hero-side img { filter: drop-shadow(0 12px 14px rgba(0,0,0,.55)); }
+body.look-modern .snap canvas { box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+body.look-modern button.share { border-color: rgba(216,162,90,.6); }
+body.look-modern .entry-daily { color: var(--olive); font: 500 13px var(--sans); }
+body.look-modern .table-note { font-family: var(--sans); }
+body.look-modern #hud button { border: 1px solid rgba(236,230,218,.28); background: rgba(22,28,42,.72); box-shadow: none; color: var(--bone); } /* no backdrop-filter here: these sit over the WebGL canvas every frame */
+body.look-modern #hud #btn-mute { border-color: rgba(216,162,90,.55); box-shadow: none; }
+
+/* ---- v2.5 additions: Stats Locker card, Hide and Seek eye, head-start note (classic first, modern overrides below) ---- */
+.crew { position: relative; }
+.crew img { position: relative; z-index: 1; }
+.crew img.hs-hide { cursor: pointer; }
+.crew img.wink { animation: toywink .8s cubic-bezier(.3,.7,.3,1) 1; }
+@keyframes toywink { 0% { transform: none; } 30% { transform: translateY(-4px) rotate(-7deg) scaleY(.94); } 60% { transform: translateY(-2px) rotate(3deg); } 100% { transform: none; } }
+.hs-eye { position: absolute; z-index: 0; pointer-events: none; transform: translate(0, 0); transition: transform .55s cubic-bezier(.45,.05,.3,1); will-change: transform; }
+.hs-eye canvas { display: block; width: 100%; height: 100%; }
+.hs-eye.out { transform: translate(var(--hs-dx, 0), var(--hs-dy, 0)); }
+.hs-eye.found { z-index: 2; transition-duration: .3s; }
+.hs-note { margin: 8px 0 0; font: 700 12px/1.3 system-ui, Arial, sans-serif; color: #ffd23a; }
+.locker { margin: 10px auto 0; max-width: 360px; padding: 6px 8px 7px; border-radius: 12px; border: 1px solid rgba(0,200,255,.3); background: rgba(0,200,255,.05); }
+.locker .lk-h { font: 800 10px system-ui, Arial, sans-serif; letter-spacing: 2px; color: #9ff6ff; opacity: .85; }
+.locker dl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin: 4px 0 0; }
+.locker dl > div { min-width: 0; }
+.locker dt { font: 600 9.5px/1.2 system-ui, Arial, sans-serif; letter-spacing: .3px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.locker dd { margin: 1px 0 0; font: 900 15px/1.1 "Arial Black", Impact, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.locker.fresh dd { opacity: .45; }
+@media (max-height: 760px) { .locker { margin-top: 6px; padding: 4px 8px 5px; } .locker .lk-h { display: none; } .locker dd { font-size: 13px; } }
+@media (max-height: 600px) { .locker { margin-top: 4px; padding: 2px 6px 3px; } .locker dt { font-size: 8.5px; } .locker dd { font-size: 12px; } .hs-note { margin-top: 4px; font-size: 11px; } }
+body.look-modern .locker { border: 1px solid var(--hair); background: rgba(255,255,255,.025); font-family: var(--sans); }
+body.look-modern .locker .lk-h { font: 500 10px var(--sans); letter-spacing: 2.4px; color: var(--amber); opacity: 1; }
+body.look-modern .locker dt { font: 400 9.5px/1.2 var(--sans); letter-spacing: .6px; color: var(--steel); opacity: 1; text-transform: uppercase; }
+body.look-modern .locker dd { font: 500 15px/1.15 var(--sans); color: var(--bone); letter-spacing: .5px; }
+body.look-modern .locker dl > div + div { border-left: 1px solid rgba(236,230,218,.08); }
+body.look-modern .hs-note { font: 500 12px/1.3 var(--sans); color: var(--amber); letter-spacing: .4px; }
+@media (prefers-reduced-motion: reduce) { .hs-eye { transition: none; } .crew img.wink { animation: none; } }
+.locker dl { align-items: end; }
+.locker dt { white-space: normal; overflow: visible; line-height: 1.1; }
+body.look-modern .locker dt { font-size: 9px; letter-spacing: .3px; line-height: 1.15; }
+
+/* Stats Locker fit levels (set by fitLocker in game.js): c1 = one compact line, c2 = hidden when even that would make the menu scroll */
+.locker .ls { display: none; }
+.locker.c1 { margin-top: 5px; padding: 3px 6px; border-radius: 9px; }
+.locker.c1 .lk-h { display: none; }
+.locker.c1 .lf { display: none; } .locker.c1 .ls { display: inline; }
+.locker.c1 dl { display: flex; justify-content: space-between; gap: 4px; margin: 0; align-items: baseline; }
+.locker.c1 dl > div { display: flex; gap: 3px; align-items: baseline; flex: 0 0 auto; border-left: 0 !important; }
+.locker.c1 dt { font-size: 9px; line-height: 1.2; overflow: visible; }
+.locker.c1 dd { margin: 0; font-size: 11.5px; line-height: 1.2; }
+.locker.c2 { display: none; }
 </style>
 </head>
 <body>
@@ -237,6 +333,17 @@ body.table-3d #start .card, body.table-3d #start .panel, body.table-3d #start .s
     </div>
     <button type="button" id="btn-play" class="big" hidden tabindex="-1" aria-hidden="true">PLAY</button>
     <div class="row"><button type="button" id="btn-scores">HIGH SCORES</button><button type="button" id="btn-help">HOW TO PLAY</button></div>
+    <p id="hs-note" class="hs-note hidden" aria-live="polite"></p>
+    <div id="locker" class="locker fresh" aria-label="Stats Locker: your lifetime stats on this device">
+      <div class="lk-h">STATS LOCKER</div>
+      <dl>
+        <div><dt><span class="lf">Games</span><span class="ls">Games</span></dt><dd data-k="games">0</dd></div>
+        <div><dt><span class="lf">Void trips</span><span class="ls">Voids</span></dt><dd data-k="voids">0</dd></div>
+        <div><dt><span class="lf">Parties</span><span class="ls">Parties</span></dt><dd data-k="parties">0</dd></div>
+        <div><dt><span class="lf">Best combo</span><span class="ls">Combo</span></dt><dd data-k="bestCombo">&ndash;</dd></div>
+        <div><dt><span class="lf">Tagged</span><span class="ls">Tagged</span></dt><dd data-k="tagged">0</dd></div>
+      </dl>
+    </div>
   </div>
 </section>
 
