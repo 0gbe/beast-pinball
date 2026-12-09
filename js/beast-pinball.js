@@ -1231,9 +1231,18 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function resize() {
     const V = vpRect(), c = R.canvas, w = V.w, h = V.h; R.vp = V;
     try { const st = document.documentElement.style; st.setProperty('--sa-t', V.t + 'px'); st.setProperty('--sa-r', V.r + 'px'); st.setProperty('--sa-b', V.b + 'px'); st.setProperty('--sa-l', V.l + 'px'); st.setProperty('--vh-px', V.h + 'px'); } catch (e) {}
-    R.dpr = Math.min(2, window.devicePixelRatio || 1);
+    // v3.2 crisp 2D: the overlay / Old School canvas renders at the native pixel ratio (up to 3x on Pro iPhones; R.dprCap lowers it on slow devices)
+    // v3.2 perf: in 3D the overlay only carries the score display and occasional fx, and a 3x overlay cost ~10 fps in WebKit iPhone 13 emulation
+    // (full-screen clear + paint + hole each frame), so it stays at 2x there; Old School (the table itself is drawn here) goes native up to 3x.
+    const use3 = !!(BP.R3 && BP.R3.active);
+    R.dpr = Math.min(use3 ? 2 : (R.dprCap || 3), window.devicePixelRatio || 1);
     c.width = Math.round(w * R.dpr); c.height = Math.round(h * R.dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
-    R.s = Math.min(V.uw / LW, V.uh / LH); R.ox = V.l + (V.uw - LW * R.s) / 2; R.oy = V.t + (V.uh - LH * R.s) / 2;
+    // v3.2 fit: Old School keeps the whole 600x1150 sheet centred. The 3D table pins the score display to the top of the visible area and
+    // gives everything below it to the WebGL view, which frames the table itself (render3d fitPlay), so tall phones are filled edge to edge.
+    R.s = Math.min(V.uw / LW, V.uh / LH);
+    if (use3) R.s = Math.min(V.uw / LW, V.uh / 760); // landscape: a readable score display, the table still gets most of the height
+    R.ox = V.l + (V.uw - LW * R.s) / 2; R.oy = use3 ? V.t : V.t + (V.uh - LH * R.s) / 2;
+    R.use3 = use3;
     R.bg = {}; R.fg = {}; R.spr = {}; R.hudC = null; R.hudKey = null;
     const hud = document.getElementById('hud');
     if (hud) { const bs = Math.max(26, Math.min(44, 52 * R.s)); hud.style.left = (R.ox + 523 * R.s) + 'px'; hud.style.top = (R.oy + 14 * R.s) + 'px'; hud.style.width = (66 * R.s) + 'px';
@@ -2034,12 +2043,21 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const sx = Math.max(0, R.ox * R.dpr), sy = Math.max(0, (R.oy + SNAP_Y * R.s) * R.dpr), sw = Math.min(R.canvas.width - sx, 600 * k), sh = Math.min(R.canvas.height - sy, 600 * k);
     x.fillStyle = '#050307'; x.fillRect(B, B, P, P);
     const src3 = (BP.R3 && BP.R3.active && BP.R3.canvas && BP.R3.canvas()) ? BP.R3.canvas() : null;
+    const tv = src3 ? tableOverlay() : null, v3 = src3 && BP.R3.view;
+    if (tv && v3 && v3.w > 4) { // v3.2: the 3D view no longer matches the logical sheet; crop the same table area through the live overlay map
+      const ly = SNAP_Y - TY, X = tv.x, Y = tv.y + ly * tv.ky, Wd = 600 * tv.kx, Ht = 600 * tv.ky, k3 = src3.width / v3.w;
+      const cx = Math.max(0, (X - v3.x) * k3), cy = Math.max(0, (Y - v3.y) * k3), cw = Math.min(src3.width - cx, Wd * k3), ch = Math.min(src3.height - cy, Ht * k3);
+      if (cw > 4 && ch > 4) x.drawImage(src3, cx, cy, cw, ch, B, B, P, P);
+      const ox2 = Math.max(0, X * R.dpr), oy2 = Math.max(0, Y * R.dpr), w2 = Math.min(R.canvas.width - ox2, Wd * R.dpr), h2 = Math.min(R.canvas.height - oy2, Ht * R.dpr);
+      if (w2 > 4 && h2 > 4) x.drawImage(R.canvas, ox2, oy2, w2, h2, B, B, P, P);
+    } else {
     if (src3 && sw > 4 && sh > 4) { // v2.2: the WebGL canvas covers only the table rect, at its own pixel ratio
       const v = BP.R3.view, k3 = src3.width / 600, top = v ? v.top : 150;
       const y3 = Math.max(0, (SNAP_Y - top) * k3), h3 = Math.min(src3.height - y3, 600 * k3);
       if (h3 > 4) x.drawImage(src3, 0, y3, src3.width, h3, B, B, P, P * h3 / (600 * k3));
     }
     if (sw > 4 && sh > 4) x.drawImage(R.canvas, sx, sy, sw, sh, B, B, P * sw / (600 * k), P * sh / (600 * k));
+    }
     const vg = x.createRadialGradient(W / 2, B + P / 2, P * 0.35, W / 2, B + P / 2, P * 0.78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)'); x.fillStyle = vg; x.fillRect(B, B, P, P); // soft vignette
     x.strokeStyle = 'rgba(40,25,30,0.55)'; x.lineWidth = 3; x.strokeRect(B - 1.5, B - 1.5, P + 3, P + 3);
     // neon tape strip, slightly crooked
@@ -2083,19 +2101,42 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (sp > 0.02) { ctx.globalAlpha = Math.min(1, sp); ctx.fillStyle = '#fff'; const L = 9 + 6 * fl; ctx.beginPath(); ctx.moveTo(-3, -2); ctx.lineTo(0, -L); ctx.lineTo(3, -2); ctx.lineTo(L * 0.8, 0); ctx.lineTo(3, 2); ctx.lineTo(0, L * 0.7); ctx.lineTo(-3, 2); ctx.lineTo(-L * 0.8, 0); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
+  // v3.2: where the logical 600x1000 table space sits over the 3D view (uniform scale, centred), for particles, popups and the challenge pill
+  // The map follows the live 3D camera: logical x/y scale from the projected field width / length through its centre, so the Void ring,
+  // the countdown, popups and sparks land on the 3D table (clamped so a close-up cut scene never blows the overlay up).
+  function tableOverlay() {
+    const v = BP.R3 && BP.R3.view; if (!v || !v.w || !v.h) return null;
+    const k = Math.min(v.w / 600, v.h / 1000), fb = { kx: k, ky: k, x: v.x + (v.w - 600 * k) / 2, y: v.y + (v.h - 1000 * k) / 2 };
+    try {
+      const P = BP.R3.project, a = P(0, 500, 0), b = P(600, 500, 0), c = P(300, 0, 0), d = P(300, 1000, 0), m = P(300, 500, 0);
+      if (!a || !b || !c || !d || !m) return fb;
+      const cl = (q) => Math.max(k * 0.6, Math.min(k * 1.8, q)), kx = cl((b.sx - a.sx) / 600), ky = cl((d.sy - c.sy) / 1000);
+      if (!isFinite(kx) || !isFinite(ky) || !isFinite(m.sx) || !isFinite(m.sy)) return fb;
+      return { kx, ky, x: v.x + m.sx - 300 * kx, y: v.y + m.sy - 500 * ky };
+    } catch (e) { return fb; }
+  }
+  R.tableOverlay = tableOverlay;
+  // v3.2 2D dynamic resolution (Old School only; the 3D table has its own): if the canvas cannot hold ~60 fps at the native pixel ratio, drop
+  // R.dprCap in 0.5 steps (never below 1.5), once per 1.5 s window, after a 3 s warm-up. Down only, so it cannot oscillate.
+  const dw = { t: 0, n: 0, warm: 0 };
+  function dynDpr(dt) {
+    if (BP.R3 && BP.R3.active) { dw.t = dw.n = 0; return; }
+    dw.warm += dt; dw.t += dt; dw.n++;
+    if (dw.t < 1.5) return; const fps = dw.n / dw.t; dw.t = dw.n = 0;
+    if (dw.warm > 3 && fps < 54 && !R.drsOff && R.dpr > 1.55) { R.dprCap = Math.max(1.5, R.dpr - 0.5); R.dynSteps = (R.dynSteps || 0) + 1; resize(); }
+  }
   function frame(G, dt) {
     const ctx = R.ctx, t = G.clock;
+    dynDpr(dt);
     const nl = R.neon = G.neonLevel ? G.neonLevel() : 1; // v1.8 Neon Sputter (1 = steady)
     const use3 = BP.R3 && BP.R3.active;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (use3) {
       ctx.clearRect(0, 0, R.canvas.width, R.canvas.height);
-      const k0 = R.s * R.dpr, ox = R.ox * R.dpr, oy = R.oy * R.dpr;
-      ctx.fillStyle = AKV() ? '#cacbd0' : '#050307'; // v3.0: the studio grey around the 3D table
-      ctx.fillRect(0, 0, R.canvas.width, Math.max(0, oy));
-      ctx.fillRect(0, oy + LH * k0, R.canvas.width, R.canvas.height);
-      ctx.fillRect(0, oy, Math.max(0, ox), LH * k0);
-      ctx.fillRect(ox + LW * k0, oy, R.canvas.width, LH * k0);
+      ctx.fillStyle = AKV() ? '#cacbd0' : '#050307'; // v3.0: the studio grey around the 3D table (v3.2: everything outside the WebGL view)
+      ctx.fillRect(0, 0, R.canvas.width, R.canvas.height);
+      const v3 = BP.R3.view;
+      if (v3 && (v3.x > 0 || v3.y > 0 || v3.x + v3.w < R.vp.w - 1 || v3.y + v3.h < R.vp.h - 1 || R.vp.t || R.vp.b || R.vp.l || R.vp.r)) ctx.clearRect(v3.x * R.dpr - 1, v3.y * R.dpr - 1, v3.w * R.dpr + 2, v3.h * R.dpr + 2);
     } else { ctx.fillStyle = '#050307'; ctx.fillRect(0, 0, R.canvas.width, R.canvas.height); }
     const k = R.s * R.dpr; ctx.setTransform(k, 0, 0, k, R.ox * R.dpr, R.oy * R.dpr);
     drawHUD(ctx, G);
@@ -2107,7 +2148,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     updateFx(G, dt, def, bonus, t);
     R.shake = Math.max(0, R.shake - dt * 30);
     const sx = (Math.random() - 0.5) * R.shake + (G.nudgeOff ? G.nudgeOff[0] : 0), sy = (Math.random() - 0.5) * R.shake + (G.nudgeOff ? G.nudgeOff[1] : 0);
-    ctx.save(); ctx.translate(sx, TY + sy);
+    ctx.save();
+    const tv = use3 ? tableOverlay() : null;
+    if (tv) { ctx.setTransform(tv.kx * R.dpr, 0, 0, tv.ky * R.dpr, tv.x * R.dpr, tv.y * R.dpr); ctx.translate(sx, sy); } // v3.2: 3D overlays sit on the WebGL view
+    else ctx.translate(sx, TY + sy);
     ctx.beginPath(); ctx.rect(0, 0, 600, 1000); ctx.clip();
     if (G.bigEye && (t - G.bigEye.t0) >= G.bigEye.dur) G.bigEye = null;
     if (!use3) {
@@ -2280,9 +2324,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function drawTransition(ctx, tr, t) {
     const p = tr.p; // 0..1 cover, 1..2 reveal
     const cover = p < 1 ? p : 2 - p, cx = tr.x, cy = tr.y + TY;
-    const rad = 30 + cover * 1300;
+    const rad = 30 + cover * 2400;
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.clip();
-    const akv = AKV(); ctx.fillStyle = akv ? '#1c1a1d' : '#000'; ctx.fillRect(-100, -100, 800, 1400);
+    const akv = AKV(); ctx.fillStyle = akv ? '#1c1a1d' : '#000'; ctx.fillRect(-3000, -3000, 6600, 7400);
     ctx.translate(cx, cy); ctx.rotate(t * (akv ? 3 : 6));
     for (let a = 0; a < 2; a++) { ctx.beginPath(); for (let k = 0; k < 1; k += 0.004) { const ang = a * Math.PI + k * 40, r = k * 1300; ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r); } ctx.strokeStyle = akv ? (a ? '#47291f' : '#e6e3de') : a ? '#ff3df2' : '#ffffff'; ctx.lineWidth = 34; ctx.stroke(); }
     ctx.restore();
@@ -2308,9 +2352,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const R3 = { active: false, quality: '2d', wanted: 'auto', cam: 'play', fps: 60, ready: false, scene: null, renderer: null };
 
   const QSET = {
-    high: { pr: 1.5, prMin: 1.2, aa: true, shadows: true, shadowSize: 1024, bumpSeg: 16, ballSeg: 20, particles: 0.8, rain: 360, bloom: true, planar: true, ao: true, cubeBall: true, flashers: true, lean: false, msaa: 4, clearcoat: true },
-    med:  { pr: 1.15, prMin: 1.0, aa: true, shadows: false, shadowSize: 512, bumpSeg: 14, ballSeg: 16, particles: 0.6, rain: 280, bloom: true, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false },
-    low:  { pr: 1, prMin: 0.9, aa: false, shadows: false, shadowSize: 256, bumpSeg: 10, ballSeg: 12, particles: 0.35, rain: 140, bloom: false, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false }
+    high: { pr: 2.5, prStart: 1.75, prMin: 1.2, aa: true, shadows: true, shadowSize: 1024, bumpSeg: 16, ballSeg: 20, particles: 0.8, rain: 360, bloom: true, planar: true, ao: true, cubeBall: true, flashers: true, lean: false, msaa: 4, clearcoat: true },
+    med:  { pr: 2, prStart: 1.4, prMin: 1.0, aa: true, shadows: false, shadowSize: 512, bumpSeg: 14, ballSeg: 16, particles: 0.6, rain: 280, bloom: true, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false },
+    low:  { pr: 1.25, prMin: 0.9, aa: false, shadows: false, shadowSize: 256, bumpSeg: 10, ballSeg: 12, particles: 0.35, rain: 140, bloom: false, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false }
   };
 
   // v2.5 modern 3D look. Each piece can be switched off for before/after comparisons: ?style=classic (= the v2.4 look) or
@@ -2379,7 +2423,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const canvas = document.getElementById('game3d');
     if (!canvas) return null;
     const rec = QSET[q];
-    const r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
+    const r = new THREE.WebGLRenderer({ canvas, antialias: q === 'high' && !/[?&]aa=0/.test(location.search), alpha: false, powerPreference: 'high-performance', stencil: false }); // v3.2: native MSAA (cheap on phone tile GPUs) for crisp edges
     if (THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
     r.setClearColor(AK ? AKP.studio : 0x120818, 1);
     r.shadowMap.enabled = rec.shadows;
@@ -2395,7 +2439,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const FIT_PTS = (function () { const P = [], X = [-4, 604], Zb = 1085, Zt = -6;
     for (const x of X) { P.push([x, 0, Zb], [x, 84, Zb], [x, 84, 700], [x, 84, Zt], [x, 0, Zt]); }
     P.push([300, 0, Zb], [300, 0, Zt], [300, 150, -90]); return P; })();
-  const FIT_FOV = 46, FIT_MX = 0.03, FIT_MT = 0.02, FIT_MB = 0.02;
+  // v3.2: the whole backbox (backglass top corners) when the view has room for it; FIT_PTS alone when it would cost too much table
+  const FIT_BOX = FIT_PTS.concat([[-10, 372, -70], [610, 372, -70], [-10, 372, -125], [610, 372, -125]]);
+  let fitSet = FIT_PTS;
+  const FIT_FOV = 34, FIT_MX = 0.035, FIT_MT = 0.02, FIT_MB = 0.02; // v3.2: a longer lens (46 -> 34) keeps the far end of the table wide
   function fitProject(el, d, zc, aspect) {
     // camera on the plane x=300, looking at (300,0,zc) from elevation el above the floor toward +z (the player's side)
     const ce = Math.cos(el), se = Math.sin(el), ty = Math.tan(FIT_FOV * Math.PI / 360);
@@ -2403,26 +2450,43 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const fz = -ce, fy = -se; // forward = (0, -se, -ce) normalised toward the target
     const ux = 0, uy = ce, uz = -se; // up
     let xm = 0, ymin = 9, ymax = -9;
-    for (const P of FIT_PTS) { const rx = P[0] - px, ry = P[1] - py, rz = P[2] - pz;
+    for (const P of fitSet) { const rx = P[0] - px, ry = P[1] - py, rz = P[2] - pz;
       const depth = ry * fy + rz * fz; if (depth < 1) return null;
       const sx = rx / (depth * ty * aspect), sy = (ry * uy + rz * uz) / (depth * ty);
       xm = Math.max(xm, Math.abs(sx)); ymin = Math.min(ymin, sy); ymax = Math.max(ymax, sy); }
     return { xm, ymin, ymax };
   }
   function fitFor(aspect, el) { // smallest distance that fits at this elevation, vertically centred by sliding the look target
-    const ok = (d) => { let lo = 300, hi = 900, r = null; // zc bisect so that ymin+ymax = 0 within the margins
-      for (let i = 0; i < 18; i++) { const zc = (lo + hi) / 2; r = fitProject(el, d, zc, aspect); if (!r) return null; if (r.ymin + r.ymax > 0) hi = zc; else lo = zc; }
+    const ok = (d) => { let lo = -400, hi = 1400, r = null; // zc bisect so that ymin+ymax = 0 within the margins
+      for (let i = 0; i < 22; i++) { const zc = (lo + hi) / 2; r = fitProject(el, d, zc, aspect); if (!r) return null; if (r.ymin + r.ymax > 0) hi = zc; else lo = zc; }
       const zc = (lo + hi) / 2; r = fitProject(el, d, zc, aspect); if (!r) return null;
       const vy = (r.ymax - r.ymin) / 2; return { zc, xm: r.xm, vy, fits: r.xm <= 1 - FIT_MX && r.ymax <= 1 - FIT_MT && r.ymin >= -(1 - FIT_MB) }; };
-    let lo = 500, hi = 5000, best = null;
-    for (let i = 0; i < 26; i++) { const d = (lo + hi) / 2, r = ok(d); if (r && r.fits) { hi = d; best = { d, zc: r.zc, el }; } else lo = d; }
+    let lo = 300, hi = 9000, best = null;
+    for (let i = 0; i < 30; i++) { const d = (lo + hi) / 2, r = ok(d); if (r && r.fits) { hi = d; best = { d, zc: r.zc, el }; } else lo = d; }
     return best;
+  }
+  function fieldArea(f, aspect) {
+    const ce = Math.cos(f.el), se = Math.sin(f.el), ty = Math.tan(FIT_FOV * Math.PI / 360), py = se * f.d, pz = f.zc + ce * f.d;
+    const C = [[0, 0], [600, 0], [600, 1000], [0, 1000]].map(([x, z]) => { const rx = x - 300, ry = -py, rz = z - pz, dep = -ry * se - rz * ce; return [rx / (dep * ty * aspect), (ry * ce - rz * se) / (dep * ty)]; });
+    let a = 0; for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 8;
+  }
+  // v3.2: the fixed cut-scene cameras were tuned for a 0.6-aspect view; on a narrower (taller) view widen their lens so they show at
+  // least the same width, never a cropped table
+  function wideFov(fov) {
+    const a = camera && camera.aspect > 0.2 ? camera.aspect : 0.6; if (a >= 0.6) return fov;
+    return Math.min(80, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 0.6 / a) * 180 / Math.PI);
   }
   const fitCache = {};
   function fitPlay(aspect) {
     const key = Math.round(aspect * 1000); if (fitCache[key]) return fitCache[key];
-    let best = null;
-    for (let deg = 30; deg <= 50; deg += 2) { const r = fitFor(aspect, deg * Math.PI / 180); if (r && (!best || r.d < best.d * 0.985)) best = r; } // prefer the lower tilt unless a steeper one is clearly larger
+    // v3.2: pick the tilt that gives the playfield the most screen (projected area of the 600x1000 field), so a tall phone gets a steeper,
+    // screen-filling view and landscape a lower one; among near-equal tilts (within 3%) the lower, more 3D one wins.
+    const solve = (set) => { fitSet = set; const cand = [];
+      for (let deg = 26; deg <= 62; deg += 2) { const r = fitFor(aspect, deg * Math.PI / 180); if (r) { r.area = fieldArea(r, aspect); cand.push(r); } }
+      fitSet = FIT_PTS; const top = cand.reduce((m, r) => Math.max(m, r.area), 0);
+      return cand.find(r => r.area >= top * 0.97) || null; };
+    const tb = solve(FIT_PTS), bx = solve(FIT_BOX);
+    let best = (bx && (!tb || bx.area >= tb.area * 0.86)) ? bx : tb; if (best) best.box = best === bx;
     best = best || { d: 1500, zc: 520, el: 0.47 };
     return (fitCache[key] = best);
   }
@@ -2477,6 +2541,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
 
   function camTarget(G, t, name) {
+    const c = camTarget0(G, t, name);
+    if (c && name && name !== 'play' && !(c.fit)) c.fov = wideFov(c.fov);
+    return c;
+  }
+  function camTarget0(G, t, name) {
     if (name === 'title' || name === 'attract') return titleCam(t);
     if (name === 'cabinet') return cabinetCam();
     if (name === 'dome') return domeCam();
@@ -2609,6 +2678,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     } catch (e) { return true; }
   }
 
+  function maxAniso(want) { try { return Math.max(1, Math.min(want, renderer.capabilities.getMaxAnisotropy())); } catch (e) { return Math.min(want, 4); } }
   function texFromImg(im, aniso) {
     if (!im || !im.width) return null;
     const t = new THREE.Texture(im);
@@ -2664,11 +2734,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function paintPrint(name, q) {
     const key = name + ':' + (q === 'high' ? 'h' : 'm'); if (printCache[key]) return printCache[key];
     if (name !== 'bonus') needFigure();
-    const tex = new THREE.CanvasTexture(paintPrintCanvas(name, q)); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = q === 'high' ? 8 : 2;
+    const tex = new THREE.CanvasTexture(paintPrintCanvas(name, q)); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso(q === 'high' ? 16 : 8); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; // v3.2: sharp at grazing angles
     return (printCache[key] = tex);
   }
   function paintPrintCanvas(name, q) {
-    const imgs = (BP.R && BP.R.imgs) || {}, W = q === 'high' ? (AK ? 1600 : 1200) : (AK ? 900 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
+    const imgs = (BP.R && BP.R.imgs) || {}, W = q === 'high' ? (AK ? 2048 : 1200) : (AK ? 1440 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     if (AK) { paintAkcbField(name, x, W, H, S, imgs); return c; }
     const INK = '#121a2a', INK2 = '#1b2640', AMBER = '#d8a25a', OLIVE = '#8c9668', BONE = '#ece6da';
@@ -2749,12 +2819,17 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function makePrintPlayfield(name, q) {
     if (!BP.R || !BP.R.imgs || !BP.R.imgs[name === 'bonus' ? 'pfvoid' : 'pfmain']) return null;
     const map = paintPrint(name, q), rec = QSET[q] || QSET.med;
-    const mat = AK ? new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.62, metalness: 0, envMapIntensity: 0.2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: name === 'bonus' ? 0.32 : 0.04, aoMap: rec.ao ? makeAoMap() : null, aoMapIntensity: rec.ao ? 0.3 : 0 })
+    // v3.2: AKCB print under a clear coat. A gentle gloss that picks up the studio softbox (med: tuned MeshStandard, high: a real clearcoat lobe),
+    // plus the baked contact AO on med as well as high (one texture lookup)
+    const aoOn = rec.ao || (AK && q !== 'low');
+    const mat = AK ? (q === 'high'
+      ? new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.6, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.22, envMapIntensity: 0.32, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: name === 'bonus' ? 0.32 : 0.04, aoMap: aoOn ? makeAoMap() : null, aoMapIntensity: aoOn ? 0.34 : 0 })
+      : new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.46, metalness: 0, envMapIntensity: 0.34, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: name === 'bonus' ? 0.32 : 0.04, aoMap: aoOn ? makeAoMap() : null, aoMapIntensity: aoOn ? 0.3 : 0 }))
       : q === 'high'
       ? new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.66, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.16, envMapIntensity: 0.55, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.07, aoMap: rec.ao ? makeAoMap() : null, aoMapIntensity: rec.ao ? 0.3 : 0 })
       : new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.58, metalness: 0, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 });
     mat.userData.noPal = true;
-    const g = new THREE.PlaneGeometry(600, 1000); if (rec.ao) g.setAttribute('uv2', g.attributes.uv);
+    const g = new THREE.PlaneGeometry(600, 1000); if (rec.ao || (AK && q !== 'low')) g.setAttribute('uv2', g.attributes.uv);
     const mesh = new THREE.Mesh(g, mat); mesh.rotation.x = -Math.PI / 2; mesh.position.set(300, 0.2, 500); mesh.receiveShadow = q !== 'low';
     mesh.name = 'playfield'; mesh.userData.print = true; mesh.userData.noPal = true; return mesh;
   }
@@ -3033,7 +3108,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
 
   function makeChar(c, im) {
-    const tex = texFromImg(im, 2); if (tex) { tex.minFilter = THREE.LinearFilter; tex.premultiplyAlpha = false; }
+    const tex = texFromImg(im, maxAniso(4)); if (tex) { tex.premultiplyAlpha = false; } // v3.2: mipmapped (was LinearFilter only, which shimmered when the toys are small)
     const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.48, metalness: 0.04, envMapIntensity: 0.3, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(24, 36), mat);
     plane.position.y = 20; plane.castShadow = false;
@@ -3227,7 +3302,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     grillTex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) grillTex.colorSpace = THREE.SRGBColorSpace; grillTex.userData.pal = false;
     return grillTex;
   }
-  let dmdCan = null, dmdTex = null, dmdMesh = null, backglassTex = null;
+  let dmdCan = null, dmdTex = null, dmdMesh = null, backglassTex = null, dmdKey = '';
+  const DMD_K = 2;
   let eqWin = [];
   function paintBackglass() {
     eqWin = []; let eseed = 91; const ernd = () => (eseed = (eseed * 16807) % 2147483647) / 2147483647;
@@ -3379,7 +3455,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   function ensureDmd() {
     if (dmdCan) return;
-    dmdCan = document.createElement('canvas'); dmdCan.width = 256; dmdCan.height = 80;
+    dmdCan = document.createElement('canvas'); dmdCan.width = 256 * DMD_K; dmdCan.height = 80 * DMD_K; // v3.2: 2x backing store, drawn in the same 256x80 units
     dmdTex = new THREE.CanvasTexture(dmdCan); dmdTex.minFilter = THREE.LinearFilter; dmdTex.magFilter = THREE.NearestFilter;
     if (THREE.SRGBColorSpace) dmdTex.colorSpace = THREE.SRGBColorSpace;
   }
@@ -3414,11 +3490,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function updateDmdTex(G) {
     ensureDmd();
     const x = dmdCan.getContext('2d');
-    x.fillStyle = '#050208'; x.fillRect(0, 0, 256, 80);
-    if (G && G.dmd && G.dmd.can) {
-      try { x.drawImage(G.dmd.can, 8, 8, 240, 64); } catch (e) {}
-    }
-    x.fillStyle = '#3dff9e'; x.font = '700 18px ui-monospace, monospace'; x.textAlign = 'center';
+    const paintBase = () => { x.setTransform(DMD_K, 0, 0, DMD_K, 0, 0); x.fillStyle = '#050208'; x.fillRect(0, 0, 256, 80);
+      if (G && G.dmd && G.dmd.can) { try { x.drawImage(G.dmd.can, 8, 8, 240, 64); } catch (e) {} }
+      x.fillStyle = '#3dff9e'; x.font = '700 18px ui-monospace, monospace'; x.textAlign = 'center'; };
     const mode = G && G.mode, ev = G && G.event && G.event.alive && G.event.kind, msg = G && G.msgs && G.msgs[0];
     let line1, line2;
     if (mode === 'attract') { line1 = 'BEAST  PINBALL'; line2 = 'FREE PLAY'; }
@@ -3430,6 +3504,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     else { line1 = BP.fmt ? BP.fmt((G && G.score) || 0) : String((G && G.score) || 0); line2 = 'BALL ' + ((G && G.ballNum) || 1); }
     const pk = ssPeekBall(G);
+    if (AK && !pk) { const k = line1 + '|' + line2; if (k === dmdKey) return; dmdKey = k; } else dmdKey = ''; // v3.2: the AKCB display only re-uploads when its text changes
+    paintBase();
     if (pk) { dmdPeek(x, G, pk, line2); dmdTex.magFilter = LOOK.hud ? THREE.LinearFilter : THREE.NearestFilter; dmdTex.needsUpdate = true; return; }
     if (AK) { // v3.0: ink glass, bone type, a mustard second line and rule
       dmdTex.magFilter = THREE.LinearFilter;
@@ -4144,13 +4220,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (q === '2d') {
       R3.active = false; lowVignette(false); try { if (!AK) document.body.classList.remove('look-modern'); } catch (e) {}
       const c = document.getElementById('game3d'); if (c) c.classList.add('off');
+      relayout();
       return;
     }
     const rec = QSET[q];
     if (!renderer) return;
     renderer.shadowMap.enabled = rec.shadows;
-    if (prev !== q) R3.drsPr = 0; // a new tier starts at its own resolution again
-    const cap = Math.min(rec.pr, window.devicePixelRatio || 1, R3.drsPr || Infinity);
+    if (prev !== q) { R3.drsPr = 0; R3.drsUpLock = false; } // a new tier starts at its own resolution again
+    const cap = Math.min(rec.prStart || rec.pr, window.devicePixelRatio || 1, R3.drsPr || Infinity);
     renderer.setPixelRatio(cap);
     resize();
     // rebuild tables if the geo lod changed
@@ -4159,8 +4236,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       lastQ = '';
     }
     const c = document.getElementById('game3d'); if (c) c.classList.remove('off');
-    R3.active = true;
+    R3.active = true; relayout();
   }
+  // v3.2: the 2D layout depends on whether the 3D table is live (score display pinned to the top), so re-run it on every switch
+  function relayout() { lastVP = ''; try { if (BP.R && BP.R.canvas && BP.R.resize) { if (!!BP.R.use3 !== !!R3.active) BP.R.resize(); else resize(); } else resize(); } catch (e) { resize(); } }
 
   function pickStartQuality() {
     const usp = new URLSearchParams(location.search);
@@ -4177,9 +4256,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const G = (window.__pin && window.__pin.G) || window.G;
     const full = !!(R3.fullFrame || (G && G.mode === 'attract' && R3.active));
     if (!R || !R.s) return { x: 0, y: 0, w: w, h: h, aspect: w / Math.max(1, h) };
-    const s = R.s, ox = R.ox, oy = R.oy, TY = R.TY || 150;
-    if (full) return { x: ox, y: oy, w: 600 * s, h: 1150 * s, aspect: 600 / 1150 };
-    return { x: ox, y: oy + TY * s, w: 600 * s, h: 1000 * s, aspect: 600 / 1000 };
+    const s = R.s, oy = R.oy, TY = R.TY || 150, V = R.vp;
+    // v3.2 fit: the WebGL view is the whole visible area under the score display (was the 600x1000 sheet rect, which left the bottom
+    // fifth of tall phones empty and shrank the table to a stamp in landscape). The play camera frames the table to this rect.
+    const X = V ? V.l : 0, W = V ? V.uw : w, B = V ? V.t + V.uh : h;
+    if (full) { const y0 = V ? V.t : 0; return { x: X, y: y0, w: W, h: B - y0, aspect: W / Math.max(1, B - y0) }; }
+    const y0 = Math.round(oy + TY * s); return { x: X, y: y0, w: W, h: Math.max(1, B - y0), aspect: W / Math.max(1, B - y0) };
   }
   let lastVP = '';
   function applyViewport() {
@@ -4463,8 +4545,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       makeBloom();
       rainPts = makeRain(QSET[q].rain); scene.add(rainPts);
       applyQuality(q);
-      resize();
       R3.ready = true; R3.active = true; R3.scene = scene; R3.renderer = renderer; R3.camera = camera;
+      relayout();
       return true;
     } catch (e) {
       console.warn('[R3] WebGL init failed, using 2D fallback', e);
@@ -4481,9 +4563,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       // v2.2 dynamic resolution (down only, per tier): a device that can't hold ~60 drops the 3D pixel ratio in 0.05 steps
       // to the tier floor before any feature is turned off. Fast devices never see it.
       const rq = QSET[R3.quality];
+      // v3.2: two-way. A tier starts at its comfortable ratio (prStart) and climbs 0.1 per window toward its max while the frame rate holds;
+      // the first drop locks the climb for the rest of the tier, so it never oscillates.
+      if (rq && renderer && !R3.drsOff && fpsWarm > 2.5 && R3.fps >= 59 && !R3.drsUpLock && rq.prStart) {
+        const cur = renderer.getPixelRatio(), top = Math.min(rq.pr, window.devicePixelRatio || 1);
+        if (cur + 0.01 < top) { R3.drsPr = Math.min(top, +(cur + 0.1).toFixed(2)); renderer.setPixelRatio(R3.drsPr); lastVP = ''; resize(); R3.drsUp = (R3.drsUp || 0) + 1; }
+      }
       if (rq && renderer && !R3.drsOff && fpsWarm > 2.5 && R3.fps < 58.5) {
+        R3.drsUpLock = true;
         const cur = renderer.getPixelRatio(), floor = Math.min(cur, rq.prMin || 1);
-        if (cur - 0.01 > floor) { R3.drsPr = Math.max(floor, +(cur - 0.05).toFixed(2)); renderer.setPixelRatio(R3.drsPr); lastVP = ''; resize(); R3.drsSteps = (R3.drsSteps || 0) + 1; }
+        if (cur - 0.01 > floor) { R3.drsPr = Math.max(floor, +(cur - (R3.fps < 45 ? 0.2 : R3.fps < 54 ? 0.1 : 0.05)).toFixed(2)); /* v3.2: bigger steps from the higher start */ renderer.setPixelRatio(R3.drsPr); lastVP = ''; resize(); R3.drsSteps = (R3.drsSteps || 0) + 1; }
       }
       if (R3.wanted === 'auto' && R3.quality !== '2d' && fpsWarm > 3.5) {
         if (R3.fps < 48 && R3.quality === 'high') applyQuality('med');
@@ -4507,6 +4596,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (bonus || storm) { scene.fog.color.set(bonus ? 0x120814 : 0x0a1020); scene.fog.near = bonus ? 800 : 1100; scene.fog.far = bonus ? 2000 : 2600; scene.fog.density && (scene.fog.density = 0.001); }
     else { scene.fog.near = 4000; scene.fog.far = 8000; }
     if (AK) { scene.fog.color.setHex(bonus ? AKP.ink : (storm ? AKP.slate : AKP.studio)); if (!bonus && !storm) { scene.fog.near = 2600; scene.fog.far = 6000; } }
+    { // v3.2: the fitted camera can sit further back (longer lens), so the fog scales with the camera distance it was tuned for (~1650)
+      const k = camCur.pos && camCur.look ? Math.max(1, camCur.pos.distanceTo(camCur.look) / 1650) : 1; scene.fog.near *= k; scene.fog.far *= k; }
     renderer.setClearColor(AK ? (bonus ? AKP.ink : AKP.studio) : bonus ? 0x120814 : 0x120818, 1);
     setLights(q, bonus, storm, rain);
     afterglowLights(G.afterglow ? G.afterglow() : 0, bonus);

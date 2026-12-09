@@ -385,6 +385,19 @@ body.look-modern:not(.look-akcb) .lb-tabs button.on { background: rgba(216,162,9
 @media (max-height: 640px) { #board .board-head .hero-in { height: 64px; } #board .board li { padding: 3px 10px; font-size: 14px; } }
 
 input#entry-name { text-transform: none; letter-spacing: .02em; }
+/* v3.2 landscape phones: the menu splits into two columns and the leaderboard puts its header beside the tabs, so nothing hides below the fold */
+@media (orientation: landscape) and (max-height: 520px) {
+  #start .panel { width: min(820px, 96vw); display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-items: center; align-content: center; grid-auto-flow: row dense; padding: 10px 16px; }
+  #start .panel > .crew, #start .panel > .logo, #start .panel > .by, #start .panel > .tag, #start .panel > .beat-pill, #start .panel > .crown-pill, #start .panel > .daily { grid-column: 1; }
+  #start .panel > .players-pick, #start .panel > .players-note, #start .panel > .table-pick, #start .panel > .row, #start .panel > .hs-note, #start .panel > .locker, #start .panel > #btn-play { grid-column: 2; }
+  #start .crew { height: 54px; } #start .logo span { font-size: 40px; } #start .logo em { font-size: 22px; } #start .by { font-size: 15px; margin-top: 2px; } #start .tag { font-size: 12px; margin: 3px 0; }
+  #start .table-pick button, #start .pl-btn { padding: 7px 8px; }
+  #board .panel { width: min(760px, 96vw); display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-content: start; padding: 10px 16px; }
+  #board .board-head, #board .lb-tables, #board .lb-tabs, #board .lb-status, #board .dh, #board .board.mini, #board .row { grid-column: 1; }
+  #board #board-list { grid-column: 2; grid-row: 1 / span 7; align-self: start; margin-top: 4px; }
+  #board .board-head .hero-in { height: 64px; } #board .board-head h2 { font-size: 17px; } #board .board li { padding: 3px 10px; margin: 2px 0; font-size: 14px; }
+  #board .lb-tables button, #board .lb-tabs button { padding: 5px 4px; font-size: 12px; }
+}
 </style>
 </head>
 <body>
