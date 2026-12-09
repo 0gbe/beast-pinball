@@ -1,5 +1,14 @@
 # Beast PinBall changelog
 
+## v3.2 — 2026-12-09 (the table fits the screen + a sharper picture; includes v3.1)
+
+### Release notes
+- **The table fits the screen.** On tall iPhones the 3D table used to sit in the middle with empty space above and below, and in landscape it shrank to a stamp. Now the score display is pinned to the top and the 3D view fills everything below it. The camera is worked out for each screen shape: it picks the tilt that shows the most of the playfield, uses a longer lens so the far end stays wide, and shows the whole backglass when there is room for it. The whole table, flippers and apron included, is in view with no zoom or crop.
+- **Landscape menus.** In landscape the menu and the High Scores screen split into two columns, so every button and the top scores are visible without scrolling.
+- **Sharper.** Old School draws at the screen's native pixel ratio (up to 3x on Pro iPhones, stepping down on slow devices). The playfield art is painted at a higher resolution with better filtering at grazing angles, and the toy figures no longer shimmer. The backglass display is drawn at 2x.
+- **Nicer materials.** The AKCB playfield gets a gentle clear-coat gloss that picks up the studio softbox, plus soft baked contact shading under the toys and rails. The palette is unchanged.
+- Overlays drawn over the 3D table (Void countdown and ring, popups, sparks) follow the new camera, and the Party Photo crops the same area as before.
+
 ## v3.1 — 2026-12-08 (online leaderboard on LootLocker; includes v3.0)
 
 ### Release notes

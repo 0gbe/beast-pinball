@@ -4,6 +4,8 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
+**v3.2** makes the 3D table fill the screen on every iPhone (portrait, landscape and in-app browser heights), puts the landscape menu and High Scores in two columns, and sharpens the picture (native-resolution Old School, higher-resolution playfield art, a soft clear-coat gloss). The online leaderboard, X handles and Void timing are unchanged.
+
 **v3.1** adds a global online leaderboard (LootLocker): All-Time, This Week and Today tabs for each table, with your X handle as your name, a global Weekly Crown, and an offline fallback with a retry queue. The client-side Game API key in `js/config.js` is public by design; no server key is used.
 
 **v3.0** remakes the 3D table in the akidcalledbeast (AKCB) style. It has a light studio cabinet, matte vinyl toy parts and a gallery-poster backglass (`?style=v25` gives the v2.5 look and `?style=classic` the original neon). It adds the new BEAST, the camo-jacket vinyl figure, as a 5th figure in the menu and backglass lineups and as a small decorative standee by the right flipper. It fits the iPhone 16 Pro in-app browser, plays no music and has softer sound effects. All character art is made by akidcalledbeast.
