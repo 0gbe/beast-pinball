@@ -909,22 +909,148 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
 
 /* ===== scores.js ===== */
 /* Beast PinBall — high score storage behind one small adapter interface:
- *   list(limit) -> Promise<[{name, score, date}]>,  submit(name, score) -> Promise<entry>
+ *   list(limit, {table, period}) -> Promise<[{name, score, date}]>,  submit(name, score, {table}) -> Promise<entry>
  * LocalScores: this browser only. SupabaseScores: global board via Supabase REST.
- * HybridScores: uses remote when configured, falls back to local if offline. */
+ * LootLockerScores (v3.1): the global board on LootLocker (guest session, one entry per player on 3 boards per table).
+ * HybridScores: uses remote when configured, falls back to local if offline, and keeps a retry queue so a failed upload is never lost.
+ * The game must never wait on the network: every remote call has a hard timeout (<= 4 s) and the UI always renders local scores first. */
 (function () {
   const BP = window.BP;
   const KEY = 'beastPinball.scores.v1';
-  const clean = n => String(n || '').toUpperCase().replace(/[^A-Z0-9 _.!?\-]/g, '').trim().slice(0, 12) || 'PLAYER';
+  const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
+  // v3.1: players enter an X handle. "@handle" or "handle"; stored without the "@", shown as @handle, linked to x.com/handle.
+  const handle = n => { const s = String(n == null ? '' : n).trim().replace(/^@/, ''); return HANDLE_RE.test(s) ? s : ''; };
+  const isDefaultName = n => /^(P[12]|PLAYER)$/.test(String(n || '')); // pass & play placeholders / the old fallback: this device only, never linked
+  const xUrl = h => 'https://x.com/' + encodeURIComponent(h);
+  const legacy = n => String(n || '').toUpperCase().replace(/[^A-Z0-9 _.!?\-]/g, '').trim().slice(0, 12) || 'PLAYER';
+  const clean = n => handle(n) || legacy(n);
+  const nowMs = () => (typeof window !== 'undefined' && window.__BP_NOW) || Date.now();
+  const PERIODS = ['alltime', 'weekly', 'daily'];
+  const normOpts = o => ({ table: (o && o.table === '2d') ? '2d' : (o && o.table === '3d') ? '3d' : '', period: o && PERIODS.includes(o.period) ? o.period : 'alltime' });
+  // LootLocker resets: daily at 00:00 UTC, weekly Monday 00:00 UTC (server side; these are only used to filter the local fallback the same way)
+  const utcDay = ms => Math.floor(ms / 864e5) * 864e5;
+  const utcWeek = ms => { const d = utcDay(ms), dow = (new Date(d).getUTCDay() + 6) % 7; return d - dow * 864e5; };
+  const inPeriod = (ts, per) => per === 'daily' ? ts >= utcDay(nowMs()) : per === 'weekly' ? ts >= utcWeek(nowMs()) : true;
   const SEED = [['OGBE', 1500000], ['HYPNO', 1000000], ['BRIM', 750000], ['HOOD', 500000], ['RACC', 250000]];
   class LocalScores {
     constructor() { this.label = 'LOCAL'; }
     _read() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) return v; } catch (e) { } return SEED.map(([name, score]) => ({ name, score, date: '2026-11-23', seed: true })); }
     _write(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { } }
-    async list(limit = 10) { return this._read().sort((a, b) => b.score - a.score).slice(0, limit); }
-    async submit(name, score) {
-      const e = { name: clean(name), score: Math.max(0, Math.floor(score)), date: new Date().toISOString().slice(0, 10) };
-      const v = this._read(); v.push(e); v.sort((a, b) => b.score - a.score); this._write(v.slice(0, 50)); return e;
+    async list(limit = 10, o) {
+      const q = normOpts(o);
+      let v = this._read().filter(e => !q.table || !e.table || e.table === q.table); // older entries (no table) show on both tables
+      if (q.period !== 'alltime') v = v.filter(e => !e.seed && e.ts && inPeriod(e.ts, q.period));
+      return v.sort((a, b) => b.score - a.score).slice(0, limit);
+    }
+    async submit(name, score, o) {
+      const q = normOpts(o), e = { name: clean(name), score: Math.max(0, Math.floor(score)), date: new Date(nowMs()).toISOString().slice(0, 10), ts: nowMs() };
+      if (q.table) e.table = q.table; if (handle(name) && !isDefaultName(e.name)) e.h = 1;
+      const v = this._read(); v.push(e); v.sort((a, b) => b.score - a.score); this._write(v.slice(0, 80)); return e;
+    }
+  }
+  // ---- v3.1 LootLocker (https://ref.lootlocker.com/game-api/). Client "dev_" Game API key only; no server/admin keys, ever. ----
+  const LLS = 'beastPinball.ll.v1', LLQ = 'beastPinball.ll.queue.v1';
+  const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const llErr = (code, status, msg) => { const e = new Error(msg || code); e.code = code; e.status = status || 0; return e; };
+  class LootLockerScores {
+    constructor(cfg) {
+      this.cfg = cfg; this.base = String(cfg.apiDomain || '').replace(/\/?$/, '/'); this.timeout = Math.min(4000, +cfg.timeoutMs || 4000);
+      this.boards = cfg.boards || {}; this.label = 'GLOBAL';
+      this.st = Object.assign({ id: '', pid: 0, tok: '', name: '' }, lsGet(LLS, {}));
+      if (!this.st.id) { this.st.id = uuid(); this._save(); }
+      this.queue = (lsGet(LLQ, []) || []).filter(x => x && x.name && x.score > 0 && nowMs() - (x.ts || 0) < 14 * 864e5).slice(-20);
+      this._sp = null; this._fp = null; this._next = 0; this._failAt = 0; this._failKind = ''; this.lastError = '';
+      if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', () => { this._failAt = 0; this.flush(true); });
+      if (this.queue.length) setTimeout(() => this.flush(), 1500);
+    }
+    _save() { lsSet(LLS, { id: this.st.id, pid: this.st.pid, tok: this.st.tok, name: this.st.name }); }
+    _saveQ() { lsSet(LLQ, this.queue); }
+    boardKey(table, period) { const t = this.boards[table === '2d' ? '2d' : '3d'] || {}; return t[PERIODS.includes(period) ? period : 'alltime']; }
+    // one HTTP call with a hard timeout (the timer also covers reading the body). Throws {code: 'timeout'|'network'|'http', status}
+    async _fetch(method, path, body, tok) {
+      if (this._failKind === 'timeout' && nowMs() - this._failAt < 6000) throw llErr('timeout', 0, 'recent timeout'); // do not pile up on a dead connection
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null; let timer;
+      const hdr = { 'Content-Type': 'application/json' }; if (tok) hdr['x-session-token'] = tok; if (path.indexOf('player/name') >= 0) hdr['LL-Version'] = '2021-03-01';
+      const dead = new Promise((_, rej) => { timer = setTimeout(() => { try { if (ctl) ctl.abort(); } catch (e) { } rej(llErr('timeout', 0, 'timeout')); }, this.timeout); });
+      try {
+        const run = (async () => {
+          let r; try { r = await fetch(this.base + path, { method, headers: hdr, body: body == null ? undefined : JSON.stringify(body), signal: ctl ? ctl.signal : undefined, cache: 'no-store' }); } catch (e) { throw llErr('network', 0, String(e && e.message || e)); }
+          let txt = ''; try { txt = await r.text(); } catch (e) { throw llErr('network', 0, 'body'); }
+          let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
+          return { status: r.status, json: j };
+        })();
+        run.catch(() => { }); const out = await Promise.race([run, dead]); this._failKind = ''; return out;
+      } catch (e) { if (e.code === 'timeout' || e.code === 'network') { this._failKind = e.code; this._failAt = nowMs(); } throw e; }
+      finally { clearTimeout(timer); }
+    }
+    // guest session: POST game/v2/session/guest {game_key, game_version, player_identifier}; the identifier is stable (localStorage), so the same player returns
+    _session(force) {
+      if (this.st.tok && this.st.pid && !force) return Promise.resolve(this.st.tok);
+      if (this._sp) return this._sp;
+      this._sp = (async () => {
+        const r = await this._fetch('POST', 'game/v2/session/guest', { game_key: this.cfg.gameKey, game_version: this.cfg.gameVersion, player_identifier: this.st.id });
+        if (r.status >= 400 || !r.json || !r.json.session_token) throw llErr('http', r.status, 'session ' + r.status);
+        this.st.tok = r.json.session_token; this.st.pid = r.json.player_id; if (typeof r.json.player_name === 'string') this.st.name = r.json.player_name; this._save();
+        return this.st.tok;
+      })();
+      const clear = () => { this._sp = null; }; this._sp.then(clear, clear); return this._sp;
+    }
+    // authenticated call; an expired / invalid token (401, or LootLocker's 403 "invalid session token") gets ONE fresh session and a retry
+    async _call(method, path, body) {
+      let tok = await this._session(false);
+      for (let tries = 0; ; tries++) {
+        const p = path.replace('{pid}', String(this.st.pid)), r = await this._fetch(method, p, body, tok);
+        const bad = r.status === 401 || (r.status === 403 && /session|token/i.test(JSON.stringify(r.json || '')));
+        if (bad && tries === 0) { this.st.tok = ''; this._save(); tok = await this._session(true); continue; }
+        if (r.status >= 400) throw llErr(bad ? 'auth' : 'http', r.status, method + ' ' + path + ' ' + r.status);
+        return r.json || {};
+      }
+    }
+    async list(limit = 10, o) {
+      const q = normOpts(o), key = this.boardKey(q.table, q.period); if (!key) throw llErr('config', 0, 'no board');
+      const j = await this._call('GET', `game/leaderboards/${key}/list?count=${Math.max(1, Math.min(50, limit | 0))}`);
+      return (j.items || []).map((it, i) => { const nm = it.player && it.player.name, h = handle(nm); // names from the server are untrusted: only a valid handle is shown as a handle / linked
+        return { name: h || legacy(nm), score: Math.max(0, Math.floor(+it.score || 0)), rank: it.rank || i + 1, h: h ? 1 : 0, me: String(it.member_id) === String(this.st.pid), date: '' }; });
+    }
+    // queue the score; resolves after one flush attempt and NEVER rejects
+    submit(name, score, o) {
+      const q = normOpts(o), h = handle(name); score = Math.max(0, Math.floor(score));
+      if (!h || isDefaultName(h) || !(score > 0)) return Promise.resolve(false);
+      this.queue.push({ id: uuid(), name: h, score, table: q.table || '3d', ts: nowMs(), tries: 0 }); if (this.queue.length > 20) this.queue.splice(0, this.queue.length - 20); this._saveQ();
+      return this.flush(true);
+    }
+    pending() { return this.queue.length; }
+    // one queued score: only boards where it beats the player's current entry get a submit (so a later, lower score never replaces a better one);
+    // the player name is set (PATCH game/player/name) only when something is actually submitted
+    async _send(it) {
+      await this._session(false); const pid = String(this.st.pid);
+      const bs = PERIODS.map(p => ({ p, key: this.boardKey(it.table, p) })).filter(b => b.key);
+      const cur = await Promise.all(bs.map(b => this._call('GET', `game/leaderboards/${b.key}/member/{pid}`).catch(e => { if (e.status === 404) return { score: 0 }; throw e; })));
+      const need = bs.filter((b, i) => it.score > (+cur[i].score || 0)); if (!need.length) return;
+      if (this.st.name !== it.name) { await this._call('PATCH', 'game/player/name', { name: it.name }); this.st.name = it.name; this._save(); }
+      await Promise.all(need.map(b => this._call('POST', `game/leaderboards/${b.key}/submit`, { score: it.score, member_id: pid })));
+    }
+    flush(force) {
+      if (this._fp) return this._fp;
+      if (!this.queue.length || (!force && nowMs() < this._next)) return Promise.resolve(true);
+      this._fp = (async () => {
+        try {
+          while (this.queue.length) {
+            const it = this.queue[0];
+            try { await this._send(it); this.queue.shift(); this._saveQ(); this.lastError = ''; this._next = 0; }
+            catch (e) {
+              this.lastError = e.code + (e.status ? ' ' + e.status : ''); it.tries = (it.tries || 0) + 1;
+              const hard = e.code === 'http' && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429; // a request LootLocker will never accept
+              if ((hard && it.tries >= 3) || it.tries >= 12) { this.queue.shift(); this._saveQ(); continue; }
+              this._saveQ(); this._next = nowMs() + Math.min(60000, 4000 * Math.pow(2, it.tries)); return false;
+            }
+          }
+          return true;
+        } catch (e) { return false; } finally { this._fp = null; }
+      })();
+      return this._fp;
     }
   }
   class SupabaseScores {
@@ -946,21 +1072,42 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       return Object.assign(body, { date: new Date().toISOString().slice(0, 10) });
     }
   }
+  const withDeadline = (p, ms) => { let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(llErr('timeout', 0, 'deadline')), ms); })]).finally(() => clearTimeout(t)); };
   class HybridScores {
-    constructor(remote, local) { this.remote = remote; this.local = local; this.label = remote ? 'GLOBAL' : 'LOCAL'; this.cache = null; }
-    async list(limit = 10) {
-      if (this.remote) { try { this.cache = await this.remote.list(limit); this.label = 'GLOBAL'; return this.cache; } catch (e) { console.warn('[scores] remote unavailable, using local', e.message); this.label = 'LOCAL (OFFLINE)'; } }
-      return this.local.list(limit);
+    constructor(remote, local) { this.remote = remote; this.local = local; this.label = remote ? 'GLOBAL' : 'LOCAL'; this.cache = null; this._crown = {}; }
+    async list(limit = 10, o) {
+      const q = normOpts(o);
+      if (this.remote) {
+        try { const v = await withDeadline(this.remote.list(limit, q), 4300); this.cache = v; this.label = 'GLOBAL'; v.src = 'remote'; this.remote.flush(); return v; }
+        catch (e) { console.warn('[scores] remote unavailable, using local', e.message); this.label = 'LOCAL (OFFLINE)'; }
+      }
+      const v = await this.local.list(limit, q); v.src = 'local'; return v;
     }
-    async submit(name, score) {
-      const e = await this.local.submit(name, score); // always keep a local copy
-      if (this.remote) { try { await this.remote.submit(name, score); } catch (err) { console.warn('[scores] remote submit failed', err.message); } }
+    async submit(name, score, o) {
+      const e = await this.local.submit(name, score, o); // always keep a local copy; the upload happens in the background
+      if (this.remote) { try { this.upload = this.remote.submit(name, score, o); this.upload.then(() => { this._crown = {}; }); } catch (err) { console.warn('[scores] remote submit failed', err.message); } }
       return e;
+    }
+    // wait (at most ms) for the background upload, so the board can show the new score; never throws
+    async settle(ms = 3500) { if (!this.remote || !this.upload) return false; try { return await withDeadline(Promise.resolve(this.upload), ms); } catch (e) { return false; } }
+    pending() { return this.remote ? this.remote.pending() : 0; }
+    kick() { if (this.remote) this.remote.flush(); }
+    // the Weekly Crown: #1 on the global bp*_weekly board of this table. {ok:true, entry|null} when LootLocker answered, null when it did not (the game falls back to this device)
+    async crown(table) {
+      if (!this.remote) return null; const t = table === '2d' ? '2d' : '3d', c = this._crown[t];
+      if (c && nowMs() - c.at < 60000) return c.v;
+      try { const rows = await withDeadline(this.remote.list(1, { table: t, period: 'weekly' }), 4300); const v = { ok: true, entry: rows[0] || null }; this._crown[t] = { at: nowMs(), v }; return v; }
+      catch (e) { return null; }
     }
   }
   function makeScoreStore() {
-    const c = window.BEAST_CONFIG || {};
-    const remote = c.supabaseUrl && c.supabasePublishableKey ? new SupabaseScores(c.supabaseUrl, c.supabasePublishableKey, c.table) : null;
+    const c = window.BEAST_CONFIG || {}, ll = c.lootlocker;
+    // automated browsers (navigator.webdriver) never talk to the real boards unless the page URL asks for it with ?ll=test (tests route the API to a mock)
+    const auto = typeof navigator !== 'undefined' && navigator.webdriver && !/[?&]ll=test(?:&|$)/.test(location.search);
+    const off = /[?&]ll=0(?:&|$)/.test(location.search);
+    let remote = null;
+    if (ll && ll.enabled !== false && ll.gameKey && ll.apiDomain && !auto && !off) { try { remote = new LootLockerScores(ll); } catch (e) { remote = null; } }
+    else if (c.supabaseUrl && c.supabasePublishableKey) remote = new SupabaseScores(c.supabaseUrl, c.supabasePublishableKey, c.table);
     return new HybridScores(remote, new LocalScores());
   }
 
@@ -1040,7 +1187,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     },
     rename(name, score) { const cur = weekly.get(); if (!cur || cur.score !== Math.floor(score)) return false; try { localStorage.setItem(WKEY, JSON.stringify({ week: cur.week, name: clean(name), score: cur.score })); } catch (e) { } return true; },
   };
-  Object.assign(BP, { weekly, LocalScores, SupabaseScores, HybridScores, makeScoreStore, cleanName: clean, LocalDaily, SupabaseDaily, HybridDaily, makeDailyStore });
+  Object.assign(BP, { weekly, LocalScores, SupabaseScores, LootLockerScores, HybridScores, makeScoreStore, cleanName: clean, handle, isDefaultName, xUrl, LocalDaily, SupabaseDaily, HybridDaily, makeDailyStore });
 })();
 
 /* ===== render.js ===== */
@@ -5340,7 +5487,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
 
   // ---------- game flow ----------
   function startGame() {
-    AU.init(); resetGameState(); G.mode = 'play'; G.stats.games++; life('games'); G.dmdColor = null;
+    AU.init(); resetGameState(); try { G.store.kick(); } catch (e) { } G.mode = 'play'; G.stats.games++; life('games'); G.dmdColor = null;
     if (hsPending()) { hsSet(false); G.score = HEAD_START; G.headStart = HEAD_START; } // Hide and Seek head start (both players in Pass & Play)
     if (G.playerCount === 2) { pSave(0); pSave(1); G.cur = 0; G.round = 1; G.stats.games2p = (G.stats.games2p || 0) + 1; }
     hideAll(); startBall(); AU.play('start'); AU.startMusic('main'); R.pixSprites();
@@ -5348,7 +5495,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   function gameOver() {
     const two = G.playerCount === 2; if (two) pSave(G.cur);
-    G.mode = 'over'; G.input = { L: false, R: false, plunger: false }; heartStop(); sputterStop(); G.wink = null; G.bop = null;
+    G.entryTable = rememberedTable() || '2d'; G.mode = 'over'; G.input = { L: false, R: false, plunger: false }; heartStop(); sputterStop(); G.wink = null; G.bop = null;
     for (const t of Object.values(G.tables)) t.world.balls = [];
     G.tableName = 'main'; AU.stopMusic(); endParty();
     const lastName = (() => { try { return localStorage.getItem('beastPinball.lastName') || ''; } catch (e) { return ''; } })();
@@ -5385,12 +5532,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     if (G.mode === 'attract' || G.mode === 'over') {
       const page = Math.floor(t / 3.5) % 6, ch = G.challengeToday();
-      G.hud = { kind: 'attract', page, blink: page === 1 ? Math.floor(t * 3) % 2 : 0, scores: (G.scoreCache || []).slice(0, 3).map(s => ({ name: s.name, score: s.score })), chName: ch.name, chDesc: ch.dmd };
+      G.hud = { kind: 'attract', page, blink: page === 1 ? Math.floor(t * 3) % 2 : 0, scores: (G.scoreCache || []).slice(0, 3).map(s => ({ name: String(s.name).toUpperCase(), score: s.score })), chName: ch.name, chDesc: ch.dmd };
       if (page === 0) { d.center('BEAST', 0, 2, 3); d.center('P I N B A L L', 15, 1, 2); d.center('BY OGBE', 24, 1, 3); for (let i = 0; i < 10; i++) d.px(Math.random() * 128, Math.random() * 32, 2); }
       else if (page === 1) { d.center('PRESS START', 5, 1, Math.floor(t * 3) % 2 ? 3 : 1); d.center('SPACE / TAP PLAY', 19, 1, 2); }
       else if (page === 2) {
         d.center('HIGH SCORES', 0, 1, 3);
-        (G.scoreCache.length ? G.scoreCache : []).slice(0, 3).forEach((s, i) => { d.text((i + 1) + ' ' + s.name.slice(0, 8), 2, 9 + i * 8, 1, 2); const sc = BP.fmt(s.score); d.text(sc, 126 - d.width(sc), 9 + i * 8, 1, 2); });
+        (G.scoreCache.length ? G.scoreCache : []).slice(0, 3).forEach((s, i) => { d.text((i + 1) + ' ' + String(s.name).toUpperCase().slice(0, 8), 2, 9 + i * 8, 1, 2); const sc = BP.fmt(s.score); d.text(sc, 126 - d.width(sc), 9 + i * 8, 1, 2); });
       } else if (page === 3) {
         d.circle(64, 16, 13, 3); const px = 64 + Math.cos(t * 2) * 6, py = 16 + Math.sin(t * 3) * 3; d.circle(px, py, 5, 2, true); d.circle(px, py, 2, 3, true);
         d.text('EYE', 98, 6, 1, 2); d.text('BALL', 98, 18, 1, 3);
@@ -5513,7 +5660,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   function hsNote() { const note = $('hs-note'); if (note) { const p = hsPending(); note.textContent = p ? 'Head start ready: +' + BP.fmt(HEAD_START) + ' next game' : ''; note.classList.toggle('hidden', !p); fitLocker(); } }
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => window.addEventListener(t, hsBump, { passive: true, capture: true }));
-  function showStart() { hsNote(); hideAll(); G.mode = 'attract'; $('start').classList.remove('hidden'); refreshScores(); syncPlayerButtons(); refreshCrown(); refreshLocker(); hsArm(); const last = urlForce2d() ? '2d' : rememberedTable(); syncTableButtons(last || '3d'); const btn = $(last === '2d' ? 'btn-play-2d' : 'btn-play-3d'); if (btn) try { btn.focus({ preventScroll: true }); } catch (e) {} if (last === '3d' && BP.R3 && BP.R3.active) cinematic('title', { dur: 1.2 }); setTimeout(fitLocker, 300); setTimeout(fitLocker, 1200); }
+  function showStart() { hsNote(); hideAll(); G.mode = 'attract'; $('start').classList.remove('hidden'); openBoard(); refreshScores(); syncPlayerButtons(); refreshCrown(); refreshLocker(); hsArm(); const last = urlForce2d() ? '2d' : rememberedTable(); syncTableButtons(last || '3d'); const btn = $(last === '2d' ? 'btn-play-2d' : 'btn-play-3d'); if (btn) try { btn.focus({ preventScroll: true }); } catch (e) {} if (last === '3d' && BP.R3 && BP.R3.active) cinematic('title', { dur: 1.2 }); setTimeout(fitLocker, 300); setTimeout(fitLocker, 1200); }
   const fmtSecs = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
   async function refreshDaily(highlight) {
     const day = dayKey(), c = challengeFor(day);
@@ -5570,7 +5717,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   G.nextRival = nextRival;
   async function showRival() {
     const el = $('entry-rival'), score = entSc(); el.classList.add('hidden'); G.rival = null;
-    let list = G.scoreCache || []; try { list = await G.store.list(10); } catch (e) { }
+    let list = G.scoreCache || []; try { list = await G.store.list(10, { table: G.entryTable || boardTable(), period: 'alltime' }); } catch (e) { }
     if (G.mode !== 'over' || entSc() !== score) return;
     const r = nextRival(score, list); G.rival = r;
     if (G.target) { // v1.11: a friend's link: ONE pill, the target replaces the rival line (both fit: "BEAT OGBE + #1 HIGH SCORE!" when you beat it and top the board)
@@ -5604,28 +5751,76 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       G.entryScore = e.score; drawPixelCrew(); if (first) showSnap(); hideAll(); if (!first && $('snap')) $('snap').classList.add('hidden');
       $('entry-title').textContent = !two ? 'GAME OVER' : first ? (G.winner < 0 ? 'TIE GAME' : 'P' + (G.winner + 1) + ' WINS!') : 'P' + (e.p + 1) + ' SCORE';
       $('entry-2p').textContent = two ? 'P1 ' + BP.fmt(G.scores2p[0]) + '   \u00b7   P2 ' + BP.fmt(G.scores2p[1]) : ''; $('entry-2p').classList.toggle('hidden', !two);
-      $('entry-label').textContent = two ? 'P' + (e.p + 1) + ': enter your name for the high score list' : 'Enter your name for the high score list';
+      $('entry-label').textContent = two ? 'P' + (e.p + 1) + ': enter your X handle for the high score list' : 'Enter your X handle for the high score list'; entryErr(false);
       $('entry-score').textContent = BP.fmt(e.score); showRival(); $('entry').classList.remove('hidden'); $('entry-daily').classList.toggle('hidden', !G.dailyPending); if (first) cinematic('highscore', { dur: 1.2 });
-      const inp = $('entry-name'); inp.value = two ? 'P' + (e.p + 1) : (localStorage.getItem('beastPinball.lastName') || ''); if (!G.autoplay) { inp.focus(); if (two) inp.select(); }
+      const inp = $('entry-name'); inp.value = two ? 'P' + (e.p + 1) : (localStorage.getItem('beastPinball.lastName') ? '@' + localStorage.getItem('beastPinball.lastName') : ''); if (!G.autoplay) { inp.focus(); if (two) inp.select(); }
     }, again ? 60 : 1500);
   }
-  async function refreshScores(highlight) {
-    try { G.scoreCache = await G.store.list(10); } catch (e) { G.scoreCache = []; }
-    refreshDaily(G.lastDaily);
-    const ol = $('board-list'); ol.innerHTML = '';
-    const wk = BP.weekly.get(); let crowned = false;
-    G.scoreCache.forEach((s, i) => { const li = document.createElement('li'); if (highlight && s.name === highlight.name && s.score === highlight.score) li.className = 'me'; li.innerHTML = `<span class="rk">${i + 1}</span><span class="nm"></span><span class="sc">${BP.fmt(s.score)}</span>`; li.querySelector('.nm').textContent = s.name; if (wk && !crowned && s.name === wk.name && s.score === wk.score) { crowned = true; li.classList.add('crowned'); const im = crownImg(); im.className = 'crown-ico'; li.querySelector('.nm').prepend(im); } ol.appendChild(li); });
-    refreshCrown();
-    $('board-mode').textContent = G.store.label === 'GLOBAL' ? 'GLOBAL LEADERBOARD' : 'HIGH SCORES (THIS DEVICE)';
+  // ---------- v3.1 leaderboard: tabs (ALL-TIME / THIS WEEK / TODAY) for one table, global via LootLocker with a this-device fallback ----------
+  const PER_LABEL = { alltime: 'ALL-TIME', weekly: 'THIS WEEK', daily: 'TODAY' }, PER_NOTE = { alltime: '', weekly: 'RESETS MONDAY 00:00 UTC', daily: 'RESETS 00:00 UTC' };
+  let lbSeq = 0; G.lbCache = {};
+  const boardTable = () => urlForce2d() ? '2d' : (rememberedTable() || '3d');
+  const openBoard = () => { G.lb = { table: boardTable(), period: 'alltime' }; };
+  const myHandle = () => { try { return localStorage.getItem('beastPinball.lastName') || ''; } catch (e) { return ''; } };
+  const lbStatus = (txt, cls) => { const el = $('lb-status'); if (!el) return; el.textContent = txt || ''; el.className = 'lb-status' + (cls ? ' ' + cls : '') + (txt ? '' : ' hidden'); };
+  function syncLbTabs() {
+    const lb = G.lb;
+    document.querySelectorAll('#lb-tabs [data-lbp]').forEach(b => { const on = b.getAttribute('data-lbp') === lb.period; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.classList.toggle('on', on); });
+    document.querySelectorAll('#lb-tables [data-lbt]').forEach(b => { const on = b.getAttribute('data-lbt') === lb.table; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); });
   }
+  function nameCell(nm, s) { // a real X handle shows as @handle and links to x.com/handle (textContent only; the link is built from a validated handle)
+    nm.textContent = '';
+    if (s.h && BP.handle(s.name)) { const a = document.createElement('a'); a.href = BP.xUrl(s.name); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '@' + s.name; a.title = 'Open @' + s.name + ' on X'; nm.appendChild(a); }
+    else nm.textContent = s.name;
+  }
+  function renderBoard(rows, highlight, crown) {
+    const ol = $('board-list'); ol.innerHTML = ''; const mine = myHandle().toLowerCase(); let crowned = false;
+    if (!rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = G.lb.period === 'alltime' ? 'No scores yet. Be the first!' : 'No scores ' + (G.lb.period === 'daily' ? 'today' : 'this week') + ' yet. Be the first!'; ol.appendChild(li); return; }
+    rows.forEach((s, i) => {
+      const li = document.createElement('li'); li.innerHTML = '<span class="rk"></span><span class="nm"></span><span class="sc"></span>';
+      li.querySelector('.rk').textContent = s.rank || i + 1; li.querySelector('.sc').textContent = BP.fmt(s.score); const nm = li.querySelector('.nm'); nameCell(nm, s);
+      const me = s.me === true || (highlight && s.name === highlight.name && s.score === highlight.score) || (s.src !== 'remote' && !s.seed && s.h && mine && s.name.toLowerCase() === mine);
+      if (me) { li.classList.add('me'); const y = document.createElement('i'); y.className = 'you'; y.textContent = 'YOU'; nm.appendChild(y); }
+      if (((G.lb.period === 'weekly' && i === 0 && s.src === 'remote') || (crown && s.name === crown.name && s.score === crown.score)) && !crowned) { crowned = true; li.classList.add('crowned'); const im = crownImg(); im.className = 'crown-ico'; nm.prepend(im); }
+      ol.appendChild(li);
+    });
+  }
+  async function refreshScores(highlight) {
+    const lb = G.lb = Object.assign({ table: boardTable(), period: 'alltime' }, G.lb || {}), seq = ++lbSeq, key = lb.table + '|' + lb.period, st = G.store, remote = !!st.remote;
+    syncLbTabs(); refreshDaily(G.lastDaily);
+    const wk = () => G.crown && (G.crown.table ? G.crown.table === lb.table : true) ? G.crown : BP.weekly.get();
+    $('board-mode').textContent = remote && st.label === 'GLOBAL' ? 'GLOBAL LEADERBOARD' : 'HIGH SCORES (THIS DEVICE)';
+    if (remote) { // show what we have right away (cached global list, else this device); the global list replaces it when it arrives
+      const first = G.lbCache[key] || await st.local.list(10, lb); if (seq !== lbSeq) return; renderBoard(first, highlight, wk()); lbStatus(G.lbCache[key] ? 'GLOBAL \u00b7 ' + [PER_LABEL[lb.period], PER_NOTE[lb.period]].filter(Boolean).join(' \u00b7 ') : 'LOADING GLOBAL BOARD\u2026');
+      if (lb.period === 'alltime' && !G.lbCache[key]) G.scoreCache = first;
+      G.lbRemote = (async () => { // background: wait (briefly) for the upload of a just-saved score, then fetch the global list; never throws
+        try { if (highlight) await st.settle(3500); let rows; try { rows = await st.list(10, lb); } catch (e) { rows = []; rows.src = 'local'; }
+          if (seq !== lbSeq) return;
+          if (rows.src === 'remote') { G.lbCache[key] = rows; if (lb.period === 'weekly' && lb.table === boardTable()) { const c = rows[0]; G.crown = c ? { name: c.name, score: c.score, h: c.h, src: 'remote', table: lb.table } : null; paintCrown(G.crown); } if (lb.period === 'alltime') G.scoreCache = rows; renderBoard(rows, highlight, wk()); lbStatus('GLOBAL \u00b7 ' + [PER_LABEL[lb.period], PER_NOTE[lb.period]].filter(Boolean).join(' \u00b7 ')); $('board-mode').textContent = 'GLOBAL LEADERBOARD'; }
+          else { const n = st.pending(); renderBoard(rows, highlight, wk()); $('board-mode').textContent = 'HIGH SCORES (THIS DEVICE)'; lbStatus('OFFLINE \u00b7 showing this device' + (n ? ' \u00b7 ' + n + ' score' + (n > 1 ? 's' : '') + ' will upload when you are back online' : ''), 'off'); }
+        } catch (e) { }
+      })();
+      return first;
+    }
+    let rows; try { rows = await st.list(10, lb); } catch (e) { rows = []; } if (seq !== lbSeq) return rows;
+    if (lb.period === 'alltime') G.scoreCache = rows; renderBoard(rows, highlight, wk()); lbStatus(''); refreshCrown();
+    $('board-mode').textContent = st.label === 'GLOBAL' ? 'GLOBAL LEADERBOARD' : 'HIGH SCORES (THIS DEVICE)';
+    return rows;
+  }
+  G.refreshScores = refreshScores;
+  function entryErr(on) { const el = $('entry-err'); if (el) el.classList.toggle('hidden', !on); const i = $('entry-name'); if (i) i.classList.toggle('bad', !!on); }
   async function submitEntry(e) {
     if (e) e.preventDefault();
     const two = G.playerCount === 2, ent = G.entries && G.entries[G.entryIdx], sc = ent ? ent.score : G.score;
-    const name = BP.cleanName($('entry-name').value); if (!(two && /^P[12]$/.test(name))) localStorage.setItem('beastPinball.lastName', name);
-    const entry = await G.store.submit(name, sc); G.lastEntry = entry; G.lastDaily = await recordDaily(name); BP.weekly.rename(name, sc);
+    const raw = $('entry-name').value, h = BP.handle(raw), dflt = two && /^P[12]$/.test(String(raw).trim()); // Pass & Play placeholders stay on this device
+    if (!h && !dflt) { entryErr(true); try { $('entry-name').focus(); } catch (x) { } return; }
+    entryErr(false); const name = h || BP.cleanName(raw), table = G.entryTable || rememberedTable() || '2d';
+    if (!dflt) localStorage.setItem('beastPinball.lastName', name);
+    const entry = await G.store.submit(name, sc, { table }); G.lastEntry = entry; G.lastDaily = await recordDaily(name); BP.weekly.rename(name, sc);
     if (G.entries && G.entryIdx + 1 < G.entries.length) { G.entryIdx++; showEntry(true); return; } // Pass & Play: the other player's score next
+    G.lb = { table, period: 'alltime' };
     await refreshScores(entry); hideAll(); $('board').classList.remove('hidden'); G.mode = 'attract';
-    if (G.scoreCache.some(s => s.name === entry.name && s.score === entry.score)) AU.play('highscore');
+    if ((G.scoreCache || []).some(s => s.name === entry.name && s.score === entry.score)) AU.play('highscore');
   }
   G.submitEntry = submitEntry;
 
@@ -5640,10 +5835,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   let crownURLCache = null;
   function crownURL() { if (!crownURLCache) { const c = document.createElement('canvas'); c.width = 96; c.height = 72; R.sprayCrown(c.getContext('2d'), 48, 40, 54, '#ffd23a', 7); crownURLCache = c.toDataURL('image/png'); } return crownURLCache; }
   function crownImg() { const im = document.createElement('span'); im.style.backgroundImage = 'url(' + crownURL() + ')'; im.setAttribute('aria-hidden', 'true'); return im; } // a background, not an <img>: it is decoration, not a character image
+  let crownSeq = 0;
+  function paintCrown(w) {
+    const el = $('crown-pill'); if (!el) return; el.classList.toggle('hidden', !w); if (!w) return;
+    $('crown-ico').style.backgroundImage = 'url(' + crownURL() + ')'; $('crown-name').textContent = BP.handle(w.name) && !BP.isDefaultName(w.name) ? '@' + w.name : w.name; $('crown-score').textContent = BP.fmt(w.score);
+  }
   function refreshCrown() {
-    const el = $('crown-pill'); if (!el) return; const w = BP.weekly.get(); G.crown = w;
-    el.classList.toggle('hidden', !w); if (!w) return;
-    $('crown-ico').style.backgroundImage = 'url(' + crownURL() + ')'; $('crown-name').textContent = w.name; $('crown-score').textContent = BP.fmt(w.score);
+    const el = $('crown-pill'); if (!el) return; const w = BP.weekly.get(); G.crown = w; paintCrown(w);
+    if (!G.store.remote || !G.store.crown) return; const seq = ++crownSeq, table = boardTable();
+    G.store.crown(table).then(c => { if (seq !== crownSeq || !c) return; // c = null: LootLocker unreachable, keep this device's crown
+      const e = c.entry; G.crown = e ? { name: e.name, score: e.score, h: e.h, src: 'remote', table } : null; paintCrown(G.crown); }).catch(() => { });
   }
   G.refreshCrown = refreshCrown;
   // ---------- v2.0 table picker (Old School 2D vs 3D) ----------
@@ -5783,7 +5984,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if ($('btn-play-3d')) $('btn-play-3d').onclick = () => startTable('3d');
     if ($('btn-switch-2d')) $('btn-switch-2d').onclick = () => { switchToOldSchool('Switched to Old School Table.'); };
     if ($('btn-keep-3d')) $('btn-keep-3d').onclick = () => { if (BP.R3) { BP.R3.keep3d = true; BP.R3._offered = true; } hideTableNote(); };
-    $('btn-scores').onclick = async () => { await refreshScores(); hideAll(); $('board').classList.remove('hidden'); };
+    $('btn-scores').onclick = async () => { openBoard(); await refreshScores(); hideAll(); $('board').classList.remove('hidden'); };
+    document.querySelectorAll('#lb-tabs [data-lbp]').forEach(b => { b.onclick = () => { G.lb = Object.assign(G.lb || { table: boardTable() }, { period: b.getAttribute('data-lbp') }); refreshScores(); }; });
+    document.querySelectorAll('#lb-tables [data-lbt]').forEach(b => { b.onclick = () => { G.lb = Object.assign(G.lb || { period: 'alltime' }, { table: b.getAttribute('data-lbt') }); refreshScores(); }; });
+    $('entry-name').addEventListener('input', () => entryErr(false));
     $('btn-help').onclick = () => { hideAll(); $('help').classList.remove('hidden'); };
     for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => showStart();
     $('board-play').onclick = () => startLastTable();

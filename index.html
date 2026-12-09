@@ -359,6 +359,32 @@ body.look-akcb:not(.table-3d) #hud #btn-mute.muted { background-image: url("data
 /* v3.0: the page behind the canvas is the studio too (no black bars beside the table on phones); Old School keeps a dark ink surround */
 html:has(body.look-akcb.table-3d), body.look-akcb.table-3d { background: #cacbd0; }
 html:has(body.look-akcb:not(.table-3d)), body.look-akcb:not(.table-3d) { background: #1c1a1d; }
+
+/* ---- v3.1 leaderboard: table switch, period tabs, status line, X-handle names ---- */
+.lb-tables, .lb-tabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 6px; }
+.lb-tables button, .lb-tabs button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: 12px; letter-spacing: .08em; border-radius: 8px; }
+.lb-tables { margin-bottom: 4px; } .lb-tables button { font-size: 11px; padding: 4px; opacity: .85; }
+.lb-tables button.on, .lb-tabs button.on { opacity: 1; }
+.lb-status { margin: 0 0 4px; font: 600 11px/1.3 system-ui, Arial, sans-serif; letter-spacing: .06em; text-align: center; opacity: .8; min-height: 14px; }
+.lb-status.hidden { display: block; visibility: hidden; }
+.lb-status.off { opacity: 1; }
+.board li.empty { justify-content: center; opacity: .7; font: 600 14px system-ui, Arial, sans-serif; }
+.board .nm a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.board .you { font-style: normal; font-size: 10px; letter-spacing: .1em; margin-left: 8px; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; vertical-align: 2px; opacity: .85; }
+.entry-err { margin: 4px 0 0; font: 600 12px/1.3 system-ui, Arial, sans-serif; color: #ff6b6b; text-align: center; }
+.entry-err.hidden { display: none; } input#entry-name.bad { outline: 2px solid #ff6b6b; }
+body.look-akcb .lb-tables button, body.look-akcb .lb-tabs button { color: var(--ak-graphite); background: rgba(255,255,255,.35); border: 1px solid rgba(28,26,29,.16); font-weight: 600; }
+body.look-akcb .lb-tabs button.on { color: var(--ak-bone); background: var(--ak-ink); border-color: var(--ak-ink); }
+body.look-akcb .lb-tables button.on { color: var(--ak-ink); background: rgba(255,255,255,.85); border-color: var(--ak-ink); }
+body.look-akcb .lb-status { color: var(--ak-graphite); } body.look-akcb .lb-status.off { color: var(--ak-brick); }
+body.look-akcb .board .you { color: #7d5846; } body.look-akcb .entry-err { color: var(--ak-brick); } body.look-akcb input#entry-name.bad { outline-color: var(--ak-brick); }
+body.look-akcb .board .nm a:hover { color: var(--ak-brick); }
+body.look-modern:not(.look-akcb) .lb-tabs button.on { background: rgba(216,162,90,.18); border-color: rgba(216,162,90,.7); }
+@media (max-height: 760px) { #board .board-head .hero-in { height: 84px; } #board .board li { padding: 4px 10px; margin: 2px 0; font-size: 16px; } #board .board-head { margin: -2px 0 4px; } .lb-tabs button { padding: 5px 4px; } #board .dh { margin: 4px 0; } }
+@media (max-height: 640px) { #board .board-head .hero-in { height: 64px; } #board .board li { padding: 3px 10px; font-size: 14px; } }
+
+input#entry-name { text-transform: none; letter-spacing: .02em; }
 </style>
 </head>
 <body>
@@ -453,6 +479,9 @@ html:has(body.look-akcb:not(.table-3d)), body.look-akcb:not(.table-3d) { backgro
         <img class="hero-in" data-char="camo" alt="">
         <div class="bh-txt"><h2 id="board-mode">HIGH SCORES</h2><p class="bh-sub">made by akidcalledbeast</p></div>
       </div>
+      <div class="lb-tables" id="lb-tables" role="group" aria-label="Table"><button type="button" data-lbt="3d" aria-pressed="true">3D TABLE</button><button type="button" data-lbt="2d" aria-pressed="false">OLD SCHOOL</button></div>
+      <div class="lb-tabs" id="lb-tabs" role="tablist" aria-label="Leaderboard period"><button type="button" role="tab" data-lbp="alltime" aria-selected="true">ALL-TIME</button><button type="button" role="tab" data-lbp="weekly" aria-selected="false">THIS WEEK</button><button type="button" role="tab" data-lbp="daily" aria-selected="false">TODAY</button></div>
+      <p id="lb-status" class="lb-status" aria-live="polite"></p>
       <ol id="board-list" class="board"></ol>
       <h3 class="dh">TODAY'S CHALLENGE: <span id="board-daily-name"></span></h3>
       <ol id="daily-list" class="board mini"></ol>
@@ -471,8 +500,9 @@ html:has(body.look-akcb:not(.table-3d)), body.look-akcb:not(.table-3d) { backgro
     <div class="snap hidden" id="snap"><canvas id="snap-cv" width="330" height="385" role="img" aria-label="Your Beast Party polaroid"></canvas>
       <div class="snap-side"><b>PARTY PHOTO</b><button type="button" id="snap-save" class="snapbtn">SAVE PHOTO</button><span id="snap-note" aria-live="polite"></span></div></div>
     <p class="entry-daily hidden" id="entry-daily">Daily challenge complete! You'll go on today's board too.</p>
-    <label for="entry-name" id="entry-label">Enter your name for the high score list</label>
-    <input id="entry-name" maxlength="12" placeholder="YOUR NAME" autocapitalize="characters" spellcheck="false">
+    <label for="entry-name" id="entry-label">Enter your X handle for the high score list</label>
+    <input id="entry-name" maxlength="16" placeholder="@yourhandle" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" aria-describedby="entry-err">
+    <p id="entry-err" class="entry-err hidden" role="alert">Use your X handle: letters, numbers or _ (up to 15).</p>
     <div class="row"><button type="submit" class="big" id="entry-save">SAVE SCORE</button><button type="button" id="entry-skip">SKIP</button><button type="button" id="entry-share" class="share" title="Share your score on X">SHARE ON X</button></div>
   </form>
 </section>
