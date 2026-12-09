@@ -1,5 +1,19 @@
 # Beast PinBall changelog
 
+## v3.1 — 2026-12-08 (online leaderboard on LootLocker; includes v3.0)
+
+### Release notes
+- **Global high scores.** Everyone now shares one leaderboard. Each table (3D and Old School) has its own **ALL-TIME**, **THIS WEEK** and **TODAY** list, top 10, in tabs on the High Scores screen. The small 3D TABLE / OLD SCHOOL switch above the tabs shows the other table. Weekly resets Monday 00:00 UTC and daily resets 00:00 UTC; LootLocker does the resets.
+- **X handles.** After a game you enter your X handle (with or without the @). It must be 1 to 15 letters, numbers or `_`; anything else shows a message and nothing is saved. It is stored without the @, shown as `@handle`, and links to `x.com/handle`. Your own row is marked **YOU**. The Pass & Play placeholders P1 and P2 stay on this device.
+- **The Weekly Crown is global.** The crown on the menu is the #1 of this week's global board for the table. If LootLocker cannot be reached it falls back to this device's best of the week.
+- **Never in the way.** Every network call times out in 4 seconds or less. The board always opens at once with this device's scores, then fills in the global list. If you are offline, or LootLocker is down, the game works exactly as before: the board says OFFLINE, and scores wait in a retry queue that is kept across reloads and uploads when you are back online. A score is only sent to a board when it beats your current entry there, so a lower score never replaces a better one.
+
+### How it works
+- `LootLockerScores` in `js/scores.js`, configured in `js/config.js` (`lootlocker`: API domain, game 109353, the client `dev_` Game API key, six boards `bp3d_*` / `bp2d_*`). Only the client key is used, and it is meant to ship in the browser; no server or admin key is in the game.
+- A guest session (`player_identifier` kept in localStorage); the session token is cached and refreshed once on a 401 or on LootLocker's 403 "invalid session token". The player name is set with `PATCH game/player/name`. A score goes to the three boards of its table with `POST game/leaderboards/{key}/submit`, and the lists come from `GET .../list?count=10`.
+- Local fallback is per table and per period (UTC day, Monday week). Automated browsers (`navigator.webdriver`) never contact the real boards unless the URL has `?ll=test`; `?ll=0` turns the online board off.
+- Tests: `tests/ll-mock.mjs` (an intercepted LootLocker API), `tests/ll-adapter.mjs` (43 checks: success, timeout, 401 and 403 refresh, offline queue, 5xx retry, invalid names), `tests/ll-ui.mjs` (34 checks on a 402 x 720 iPhone, with the `43-lb-*` screenshots) and `tests/ll-soak.mjs` (3D soak with the network dead).
+
 ## v3.0 — 2026-12-08 (AKCB table remake + the new BEAST; includes v2.5.1)
 
 ### Release notes
