@@ -1199,6 +1199,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
 (function () {
   const BP = window.BP;
   const LW = 600, LH = 1150, DMD_H = 150, TY = DMD_H; // logical canvas
+  const OS_STRETCH = 1.3; // v3.3.1 Old School full screen: max ratio between the horizontal and vertical scale
   const R = { canvas: null, ctx: null, s: 1, ox: 0, oy: 0, dpr: 1, bg: {}, fg: {}, spr: {}, imgs: {}, dotMask: null, shake: 0, particles: [], popups: [], flashes: [],
     fx: { cyan: 0, lime: 0, mag: 0 }, prev: {} };
   const NEON = { mag: '#FF1F8E', lime: '#D4FF00', cyan: '#00C8FF', violet: '#A64DFF', gold: '#FFD23A' };
@@ -1241,11 +1242,21 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // gives everything below it to the WebGL view, which frames the table itself (render3d fitPlay), so tall phones are filled edge to edge.
     R.s = Math.min(V.uw / LW, V.uh / LH);
     if (use3) R.s = Math.min(V.uw / LW, V.uh / 760); // landscape: a readable score display, the table still gets most of the height
-    R.ox = V.l + (V.uw - LW * R.s) / 2; R.oy = use3 ? V.t : V.t + (V.uh - LH * R.s) / 2;
+    R.sy = R.s;
+    // v3.3.1 (Ogbe t47u): Old School fills the screen with no margins. Portrait: the 600x1150 sheet is stretched to the visible area
+    // (width and height separately, at most OS_STRETCH apart) so it touches all four edges. Landscape: unchanged - the sheet fills the
+    // height and is centred (stretching it to the width would squash the table flat).
+    if (!use3 && V.uw <= V.uh && !/[?&]osfit=0\b/.test(location.search)) {
+      const sx = V.uw / LW, syy = V.uh / LH, r = sx / syy;
+      if (r > 1 / OS_STRETCH && r < OS_STRETCH) { R.s = sx; R.sy = syy; }
+      else if (r >= OS_STRETCH) { R.s = sx; R.sy = sx / OS_STRETCH; } // very short/wide portrait: cap the squash, centre vertically
+      else { R.sy = syy; R.s = syy / OS_STRETCH; }
+    }
+    R.ox = V.l + (V.uw - LW * R.s) / 2; R.oy = use3 ? V.t : V.t + (V.uh - LH * R.sy) / 2;
     R.use3 = use3;
     R.bg = {}; R.fg = {}; R.spr = {}; R.hudC = null; R.hudKey = null;
     const hud = document.getElementById('hud');
-    if (hud) { const bs = Math.max(26, Math.min(44, 52 * R.s)); hud.style.left = (R.ox + 523 * R.s) + 'px'; hud.style.top = (R.oy + 14 * R.s) + 'px'; hud.style.width = (66 * R.s) + 'px';
+    if (hud) { const bs = Math.max(26, Math.min(44, 52 * R.s)); hud.style.left = (R.ox + 523 * R.s) + 'px'; hud.style.top = (R.oy + 14 * (R.sy || R.s)) + 'px'; hud.style.width = (66 * R.s) + 'px';
       for (const b of hud.children) { b.style.width = b.style.height = bs + 'px'; b.style.fontSize = (bs * 0.45) + 'px'; }
       R.hudBtnBottom = 14 + (bs * hud.children.length + 6 * (hud.children.length - 1) + 8) / R.s; }
     if (BP.R3 && BP.R3.resize) BP.R3.resize();
@@ -1706,7 +1717,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // v2.5 minimal modern HUD (3D table only; Old School keeps the street-art HUD): clean sans, hairlines, frosted panels, the palette
   // v3.0 AKCB: the calm HUD is used everywhere. Variant 1 = light studio (3D table: frosted mist panels, ink type, deep mustard);
   // variant 2 = ink (Old School: ink panels, bone type) so the calm UI sits well on the darker 2D table. 0 = not AKCB (v2.5 / classic rules).
-  const AKV = () => !(BP.R3 && BP.R3.look && BP.R3.look.akcb) ? 0 : (BP.R3.active ? 1 : 2);
+  const AKV = () => !(BP.R3 && BP.R3.look && BP.R3.look.akcb) ? 0 : (BP.R3.active && !R._hudDark ? 1 : 2);
   const MP_SETS = [
     { ink: '#121a2a', bone: '#ece6da', amber: '#d8a25a', olive: '#a3ad7c', steel: '#9fb2c6', dim: 'rgba(236,230,218,0.5)', acc: '216,162,90', line: '236,230,218', p0: '38,46,64', p1: '16,21,32', sheen: 0.05, bz: ['#151c2b', '#0b0f17'], halo: 'rgba(8,11,18,0.7)' },
     { ink: '#1c1a1d', bone: '#1c1a1d', amber: '#8a6d24', olive: '#4b5840', steel: '#5d5f66', dim: 'rgba(28,26,29,0.55)', acc: '138,109,36', line: '28,26,29', p0: '247,246,244', p1: '233,233,235', sheen: 0.3, bz: ['#e4e5e8', '#d0d1d5'], halo: 'rgba(240,239,236,0.85)' },
@@ -1714,7 +1725,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const MP = Object.assign({}, MP_SETS[0]); let mpV = 0;
   const MOD = () => { const v = AKV(); if (v !== mpV) { mpV = v; Object.assign(MP, MP_SETS[v]); } return v > 0 || !!(BP.R3 && BP.R3.active && BP.R3.look && BP.R3.look.hud); };
   const MPA = a => 'rgba(' + MP.acc + ',' + a + ')', MPL = a => 'rgba(' + MP.line + ',' + a + ')';
-  const MSANS = '"Helvetica Neue", Helvetica, "Segoe UI", system-ui, Arial, sans-serif';
+  // v3.3 One Typeface: the single sans stack shared by the HUD, the menu (CSS --sans), the backglass and the score display
+  const MSANS = BP.FONT = '"Helvetica Neue", Helvetica, "Segoe UI", system-ui, -apple-system, Arial, sans-serif';
   function mcol(c) { // street-art neon -> palette
     if (!c) return MP.bone; const k = String(c).toLowerCase();
     if (k === String(NEON.lime).toLowerCase() || k === '#ffffff' || k === '#fff') return MP.bone;
@@ -1793,9 +1805,30 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   function hype(s) { return /[!?.]$/.test(s) || /OVER|FAILED/.test(s) || !/PARTY|MULTIBALL|JACKPOT|SKILL SHOT|SUPER|COMBO|EXTRA BALL|SAVED|KICKBACK|BEAST MODE|CHALLENGE|COMPLETE|WELCOME|JACKPOTS/.test(s) ? s : s + '!'; }
   function fmtShort(n) { return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M' : BP.fmt(n); }
+  // v3.3 Quiet HUD (3D table): score, ball, Void meter - nothing else lives in the bar (see game.js quietToasts for the rest)
+  R.quietHud = () => !!(R.use3 && MOD() && !/[?&]quiet=0\b/.test(location.search));
+  function quietPlay(p) {
+    const x = R._hx, sc = R._hsc;
+    hpill(x, sc, PL, NEON.cyan); htext(x, sc, p.bt || 'BALL ' + p.ball, PL.x + PL.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 20, { glow: NEON.cyan, maxW: PL.w - 34 });
+    hpill(x, sc, PR, NEON.mag); htext(x, sc, p.vtxt || p.right, PR.x + PR.w / 2 + 2, ROW.y + ROW.h / 2 - 1, 17, { fill: NEON.lime, glow: NEON.lime, maxW: PR.w - 34 });
+    const bx = PR.x + 22, bw = PR.w - 44, by = ROW.y + ROW.h - 9; // the meter: a hairline track, filled toward the next Void
+    x.fillStyle = MPL(0.16); x.fillRect(bx, by, bw, 2); x.fillStyle = MP.amber; x.fillRect(bx, by, Math.max(1, bw * (p.vp || 0)), 2);
+  }
+  R.toast = function (title, sub, ms) { // v3.3: one clean transient callout under the score bar (AKCB panel, no neon)
+    try {
+      let el = document.getElementById('bp-toast');
+      if (!el) { el = document.createElement('div'); el.id = 'bp-toast'; el.setAttribute('aria-live', 'polite'); el.innerHTML = '<b></b><span></span>'; document.body.appendChild(el); }
+      el.querySelector('b').textContent = String(title || ''); el.querySelector('span').textContent = String(sub || ''); el.querySelector('span').style.display = sub ? '' : 'none';
+      const top = Math.round((R.oy || 0) + ((R.TY || 150) * (R.s || 1)) + 10); el.style.top = top + 'px';
+      el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+      clearTimeout(R._toastT); R._toastT = setTimeout(() => el.classList.remove('show'), ms || 2600);
+      (R.toasts = R.toasts || []).push({ title: String(title || ''), sub: String(sub || ''), t: performance.now() }); if (R.toasts.length > 40) R.toasts.shift();
+    } catch (e) {}
+  };
   function paintHud(x, sc, h, G) {
+    R._hx = x; R._hsc = sc;
     const play = R.lastPlay;
-    const bottomPlay = p => { hpill(x, sc, PL, NEON.cyan); htext(x, sc, p.bt || 'BALL ' + p.ball, PL.x + PL.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 20, { glow: NEON.cyan, maxW: PL.w - 34 });
+    const bottomPlay = p => { if (R.quietHud()) return quietPlay(p); hpill(x, sc, PL, NEON.cyan); htext(x, sc, p.bt || 'BALL ' + p.ball, PL.x + PL.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 20, { glow: NEON.cyan, maxW: PL.w - 34 });
       hpill(x, sc, PR, NEON.mag); htext(x, sc, p.right, PR.x + PR.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 18, { fill: NEON.lime, glow: NEON.lime, maxW: PR.w - 34 });
       if (p.mb) { hpill(x, sc, PC, NEON.lime); htext(x, sc, 'MULTIBALL!', PC.x + PC.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 15, { fill: NEON.lime, glow: NEON.lime, maxW: PC.w - 26 }); }
       else if (p.x2) { hpill(x, sc, PC, NEON.mag, rgba(NEON.mag, p.x2on ? 0.55 : 0.2)); htext(x, sc, '2X BEAST', PC.x + PC.w / 2 + 2, ROW.y + ROW.h / 2 + 1, 15, { fill: p.x2on ? '#fff' : NEON.lime, glow: NEON.mag, maxW: PC.w - 26 }); }
@@ -1837,7 +1870,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       else { hbox(x, sc, NEON.lime); htext(x, sc, "TODAY'S CHALLENGE", 265, BOX.y + 19, 15, { fill: NEON.lime, glow: NEON.lime }); htext(x, sc, h.chName, 265, BOX.y + 53, 38, { glow: NEON.cyan, maxW: 450 }); wide(h.chDesc, NEON.cyan); }
     } else { hbox(x, sc, NEON.cyan); }
   }
-  function drawHUD(ctx, G) {
+  function drawHUD(ctx, G) { R._hudDark = true; try { drawHUD0(ctx, G); } finally { R._hudDark = false; } }
+  function drawHUD0(ctx, G) { // v3.3: the score bar is dark cabinet ink on the 3D table too (no light panel above the table)
     blit(ctx, hudBack(), 0, 0);
     const h = G.hud || { kind: 'none' }; if (h.kind === 'play') R.lastPlay = h;
     const key = R.neon + (MOD() ? 'M' + mpV : '') + JSON.stringify(h.kind === 'msg' ? [h.big, h.small, h.flash, R.lastPlay && G.mode === 'play' && G.tableName === 'main' ? [R.lastPlay.bt, R.lastPlay.right, R.lastPlay.mb, R.lastPlay.x2, R.lastPlay.x2on, R.lastPlay.tgt] : 0] : h);
@@ -1901,7 +1935,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   function drawChar(ctx, c, t, lit, dim, awake, party, neon, bopK) {
     const im = R.imgs[c.key]; if (!im) return;
-    const h = c.h || 76, w = h * im.width / im.height, py = charPadY(c);
+    const h = (c.h || 76) * 1.14, w = h * im.width / im.height, py = charPadY(c); // v3.3: +14% so the real sprites read on a phone
     const hop = c.hop || 0, ph = c.x * 0.05;
     const bop = bopK || 0; // v2.4 Toy Bop: all four bob together, small
     const jump = party ? Math.abs(Math.sin(t * 11 + ph)) * 9 : hop > 0 ? Math.abs(Math.sin((1 - hop) * Math.PI * 2)) * 10 * hop : bop * 7;
@@ -1915,6 +1949,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     if (awake) { ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 5 + ph); blit(ctx, glow(c.color, 48, 0.9), c.x, c.y - h * 0.45, h * 0.75 / 48); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    { // v3.3 clear characters (Old School): a soft light backing so the dark toys separate from the dark playfield
+      ctx.save(); const bg = ctx.createRadialGradient(c.x, c.y + 12 - jump - h * 0.5, 2, c.x, c.y + 12 - jump - h * 0.5, h * 0.62);
+      bg.addColorStop(0, 'rgba(230,227,222,0.26)'); bg.addColorStop(0.6, 'rgba(230,227,222,0.1)'); bg.addColorStop(1, 'rgba(230,227,222,0)');
+      ctx.fillStyle = bg; ctx.fillRect(c.x - h * 0.65, c.y + 12 - jump - h * 1.15, h * 1.3, h * 1.3); ctx.restore(); }
     ctx.save(); ctx.translate(c.x, c.y + 12 - jump);
     const wob = c.wob || 0; ctx.rotate(Math.sin(t * 28) * wob * 0.25); ctx.scale(1 + wob * 0.08, 1 - wob * 0.06);
     if (dim) ctx.globalAlpha = 0.85;
@@ -2064,10 +2102,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     x.save(); x.translate(W / 2 + 90, 14); x.rotate(0.05); x.fillStyle = 'rgba(255,31,142,0.82)'; x.fillRect(-70, -16, 140, 34); x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(-70, -16, 140, 8); x.restore();
     // caption (marker) + score + the credit line of the game
     x.save(); x.translate(B + 6, B + P + 62); x.rotate(-0.018); x.textBaseline = 'alphabetic';
-    x.font = '900 46px "Arial Black", Impact, sans-serif'; x.fillStyle = '#1b1220'; x.fillText('BEAST PARTY!', 0, 0);
+    x.font = AKV() ? `700 44px ${MSANS}` : '900 46px "Arial Black", Impact, sans-serif'; x.fillStyle = '#1b1220'; x.fillText('BEAST PARTY!', 0, 0);
     x.fillStyle = '#ff1f8e'; x.fillRect(2, 10, 220, 7);
-    x.font = '900 26px "Arial Black", Arial, sans-serif'; x.fillStyle = '#12818f'; x.fillText(BP.fmt(G.polaroidScore || G.score), 2, 52);
-    x.font = 'bold 15px Arial, sans-serif'; x.fillStyle = 'rgba(27,18,32,0.7)'; x.fillText('BEAST PINBALL BY OGBE', 2, 76);
+    x.font = AKV() ? `600 26px ${MSANS}` : '900 26px "Arial Black", Arial, sans-serif'; x.fillStyle = '#12818f'; x.fillText(BP.fmt(G.polaroidScore || G.score), 2, 52);
+    x.font = AKV() ? `500 15px ${MSANS}` : 'bold 15px Arial, sans-serif'; x.fillStyle = 'rgba(27,18,32,0.7)'; x.fillText('BEAST PINBALL BY OGBE', 2, 76);
     x.restore();
     // pixel crew, crisp, bottom right
     const sp = pixSprites(), keys = ['pxbeanie', 'pxgorilla', 'pxhood']; x.imageSmoothingEnabled = false;
@@ -2133,12 +2171,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (use3) {
       ctx.clearRect(0, 0, R.canvas.width, R.canvas.height);
-      ctx.fillStyle = AKV() ? '#cacbd0' : '#050307'; // v3.0: the studio grey around the 3D table (v3.2: everything outside the WebGL view)
+      ctx.fillStyle = AKV() ? '#161417' : '#050307'; // v3.3: dark cabinet ink, no light space // v3.0: the studio grey around the 3D table (v3.2: everything outside the WebGL view)
       ctx.fillRect(0, 0, R.canvas.width, R.canvas.height);
       const v3 = BP.R3.view;
       if (v3 && (v3.x > 0 || v3.y > 0 || v3.x + v3.w < R.vp.w - 1 || v3.y + v3.h < R.vp.h - 1 || R.vp.t || R.vp.b || R.vp.l || R.vp.r)) ctx.clearRect(v3.x * R.dpr - 1, v3.y * R.dpr - 1, v3.w * R.dpr + 2, v3.h * R.dpr + 2);
     } else { ctx.fillStyle = '#050307'; ctx.fillRect(0, 0, R.canvas.width, R.canvas.height); }
-    const k = R.s * R.dpr; ctx.setTransform(k, 0, 0, k, R.ox * R.dpr, R.oy * R.dpr);
+    const k = R.s * R.dpr; ctx.setTransform(k, 0, 0, (R.sy || R.s) * R.dpr, R.ox * R.dpr, R.oy * R.dpr);
     drawHUD(ctx, G);
     if (use3) { try { BP.R3.frame(G, dt); } catch (err) { console.warn('[R3]', err); try { BP.R3.setQuality('2d'); } catch (e2) {} } }
     // table (2D path skipped when the WebGL table is live; particles, popups, TILT and the Void timer still draw on top)
@@ -2147,7 +2185,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (!bonus && !R.fg.main) R.fg.main = buildFg(G);
     updateFx(G, dt, def, bonus, t);
     R.shake = Math.max(0, R.shake - dt * 30);
-    const sx = (Math.random() - 0.5) * R.shake + (G.nudgeOff ? G.nudgeOff[0] : 0), sy = (Math.random() - 0.5) * R.shake + (G.nudgeOff ? G.nudgeOff[1] : 0);
+    const shk = use3 && BP.R3.steady && G.mode === 'play' && !/^(void|wizard)$/.test(BP.R3.cam || '') ? 0 : R.shake; // v3.3 Steady Cam: the 3D overlay holds still with the table
+    const sx = (Math.random() - 0.5) * shk + (G.nudgeOff ? G.nudgeOff[0] : 0), sy = (Math.random() - 0.5) * shk + (G.nudgeOff ? G.nudgeOff[1] : 0);
     ctx.save();
     const tv = use3 ? tableOverlay() : null;
     if (tv) { ctx.setTransform(tv.kx * R.dpr, 0, 0, tv.ky * R.dpr, tv.x * R.dpr, tv.y * R.dpr); ctx.translate(sx, sy); } // v3.2: 3D overlays sit on the WebGL view
@@ -2283,7 +2322,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     for (let i = R.popups.length - 1; i >= 0; i--) { const p = R.popups[i]; p.life -= dt; if (p.life <= 0) { R.popups.splice(i, 1); continue; } p.y -= dt * 52; const a = Math.min(1, p.life * 2.2), sc = 0.85 + 0.25 * Math.min(1, (p.max || 1.1) - p.life); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(sc, sc); ctx.globalAlpha = a; ctx.shadowColor = p.col; ctx.shadowBlur = 12; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.col; ctx.fillText(p.text, 0, 0); ctx.restore(); }
     ctx.globalAlpha = 1;
     // Daily Challenge progress line (right apron, main table only) in a chunky HUD pill
-    if (!bonus && G.mode === 'play' && G.challengeLine) {
+    if (!bonus && G.mode === 'play' && G.challengeLine && (!R.quietHud() || G.clock < (R.chShowUntil || 0))) { // v3.3: in 3D a brief callout only
       const line = G.challengeLine(), done = G.ch && G.ch.done;
       ctx.save(); ctx.textAlign = 'right'; ctx.font = 'bold 11px Arial, sans-serif';
       if (mod) { ctx.font = `500 10px ${MSANS}`; const tw = ctx.measureText(line).width; mpanel(ctx, 530 - tw - 9, 962, tw + 18, 18, 9, done ? MP.olive : MPA(0.6)); ctx.fillStyle = done ? MP.olive : MP.bone; ctx.fillText(line, 530, 971.5); ctx.restore(); }
@@ -2304,7 +2343,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       // ring timer
       ctx.strokeStyle = akv ? 'rgba(201,172,94,0.75)' : 'rgba(255,210,60,0.8)'; ctx.lineWidth = akv ? 2 : 4; ctx.beginPath(); ctx.arc(280, 330, 62, -Math.PI / 2, -Math.PI / 2 + TAU * (G.bonusLeft / G.bonusDuration)); ctx.stroke();
     }
-    if (G.tilted) { ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 80px Impact, sans-serif'; ctx.fillStyle = 'rgba(255,40,40,0.8)'; ctx.fillText('TILT', 280, 520); ctx.restore(); }
+    if (G.tilted) { ctx.save(); ctx.textAlign = 'center'; ctx.font = AKV() ? `600 78px ${MSANS}` : '900 80px Impact, sans-serif'; ctx.fillStyle = 'rgba(255,40,40,0.8)'; ctx.fillText('TILT', 280, 520); ctx.restore(); }
     ctx.restore();
     drawCamera(ctx, G, dt);
     // teleport transition (hypno spiral) over everything
@@ -2348,6 +2387,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
 /* Beast PinBall v2.0 — WebGL table (three.js). 2D physics remains the source of truth.
  * Quality tiers: high / med / low, with an automatic drop if a frame budget is missed, and a full 2D fallback if WebGL is missing. */
 (function () {
+  const FONT = window.BP.FONT || '"Helvetica Neue", Helvetica, "Segoe UI", system-ui, -apple-system, Arial, sans-serif'; // v3.3 One Typeface
   const BP = window.BP, R = () => BP.R, TAU = Math.PI * 2, BE = { x: 280, y: 651 }, BALL_R = 11;
   const R3 = { active: false, quality: '2d', wanted: 'auto', cam: 'play', fps: 60, ready: false, scene: null, renderer: null };
 
@@ -2425,7 +2465,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const rec = QSET[q];
     const r = new THREE.WebGLRenderer({ canvas, antialias: q === 'high' && !/[?&]aa=0/.test(location.search), alpha: false, powerPreference: 'high-performance', stencil: false }); // v3.2: native MSAA (cheap on phone tile GPUs) for crisp edges
     if (THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
-    r.setClearColor(AK ? AKP.studio : 0x120818, 1);
+    r.setClearColor(AK ? AKP.ink : 0x120818, 1); // v3.3: dark cabinet ink, never a light studio
     r.shadowMap.enabled = rec.shadows;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2442,7 +2482,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // v3.2: the whole backbox (backglass top corners) when the view has room for it; FIT_PTS alone when it would cost too much table
   const FIT_BOX = FIT_PTS.concat([[-10, 372, -70], [610, 372, -70], [-10, 372, -125], [610, 372, -125]]);
   let fitSet = FIT_PTS;
-  const FIT_FOV = 34, FIT_MX = 0.035, FIT_MT = 0.02, FIT_MB = 0.02; // v3.2: a longer lens (46 -> 34) keeps the far end of the table wide
+  const FIT_FOV = 34, FIT_MX = 0.004, FIT_MT = 0.0, FIT_MB = 0.0; // v3.3: rails edge to edge (full-bleed) // v3.2: a longer lens (46 -> 34) keeps the far end of the table wide
   function fitProject(el, d, zc, aspect) {
     // camera on the plane x=300, looking at (300,0,zc) from elevation el above the floor toward +z (the player's side)
     const ce = Math.cos(el), se = Math.sin(el), ty = Math.tan(FIT_FOV * Math.PI / 360);
@@ -2477,17 +2517,47 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     return Math.min(80, 2 * Math.atan(Math.tan(fov * Math.PI / 360) * 0.6 / a) * 180 / Math.PI);
   }
   const fitCache = {};
+  // v3.3.1 (Ogbe t47u): full-screen playfield. The play camera never pulls back for the backbox: it frames the PLAYFIELD (outer rail edges
+  // x -4..604, far end z -6, apron front z 1085). Portrait: distance and look target are solved so the far end sits on the top edge of the
+  // view (just under the score bar) and the apron front on the bottom edge (above the bottom safe area) - the playfield fills the whole
+  // height; the outer rails then reach or bleed a little past the side edges. Landscape (wide view): the playfield fills the height and is
+  // centred. Among elevations that keep the width fill and don't crop the sides much, the lowest (most 3D) one wins.
+  // v3.3.1: the far reference is the far END OF THE PLAYFIELD SURFACE (y 0), not the top of the far rail (y 84): the dark band under the
+  // score bar on tall phones was the dark back wall / far rail face above that surface.
+  const PFZ = +(new URLSearchParams(location.search).get("pfz") || 988), PFY = +(new URLSearchParams(location.search).get("pfy") || 0);
+  const PF_PTS = (function () { const P = []; for (const x of [-4, 604]) for (const z of [300, 700, PFZ]) P.push([x, 0, z], [x, 84, z]);
+    for (const x of [-4, 300, 604]) P.push([x, PFY, -6]);
+    P.push([300, 0, PFZ], [300, 84, PFZ]); return P; })();
+  const PF_BLEED = +(new URLSearchParams(location.search).get("pfb") || 1.4);
+  function pfB(el, d, zc, aspect) { fitSet = PF_PTS; const r = fitProject(el, d, zc, aspect); fitSet = FIT_PTS; return r; }
+  // look target that puts the lowest playfield point on the bottom edge
+  function pfBottom(el, d, aspect) {
+    let zl = -600, zh = 1600, r = null;
+    for (let k = 0; k < 30; k++) { const zc = (zl + zh) / 2; r = pfB(el, d, zc, aspect); if (!r) return null; if (r.ymin < -1) zl = zc; else zh = zc; }
+    const zc = (zl + zh) / 2; r = pfB(el, d, zc, aspect); return r ? { zc, r } : null;
+  }
   function fitPlay(aspect) {
     const key = Math.round(aspect * 1000); if (fitCache[key]) return fitCache[key];
-    // v3.2: pick the tilt that gives the playfield the most screen (projected area of the 600x1000 field), so a tall phone gets a steeper,
-    // screen-filling view and landscape a lower one; among near-equal tilts (within 3%) the lower, more 3D one wins.
-    const solve = (set) => { fitSet = set; const cand = [];
-      for (let deg = 26; deg <= 62; deg += 2) { const r = fitFor(aspect, deg * Math.PI / 180); if (r) { r.area = fieldArea(r, aspect); cand.push(r); } }
-      fitSet = FIT_PTS; const top = cand.reduce((m, r) => Math.max(m, r.area), 0);
-      return cand.find(r => r.area >= top * 0.97) || null; };
-    const tb = solve(FIT_PTS), bx = solve(FIT_BOX);
-    let best = (bx && (!tb || bx.area >= tb.area * 0.86)) ? bx : tb; if (best) best.box = best === bx;
-    best = best || { d: 1500, zc: 520, el: 0.47 };
+    const land = aspect > 1.05, cand = [];
+    for (let deg = 26; deg <= 80; deg += 2) {
+      const el = deg * Math.PI / 180;
+      // largest distance whose bottom-aligned playfield still reaches the top edge (span >= full height)
+      let lo = 400, hi = 12000, best = null;
+      for (let i = 0; i < 32; i++) {
+        const d = (lo + hi) / 2, b = pfBottom(el, d, aspect); if (!b) { lo = d; continue; }
+        if (b.r.ymax >= 1) { lo = d; best = { d, zc: b.zc, el, xm: b.r.xm, tall: (b.r.ymax - b.r.ymin) / 2, top: b.r.ymax }; } else hi = d;
+      }
+      if (!best) continue;
+      if (!land) { // centre the leftover vertically if the span is a touch over the height (keeps far end and apron both in view)
+        const b = pfBottom(el, best.d, aspect); if (b && b.r.ymax > 1.0) { const ex = (b.r.ymax - 1) / 2; void ex; }
+      }
+      best.land = land; cand.push(best);
+    }
+    let best = null;
+    if (land) best = cand.find(c => c.tall >= 0.995) || cand[0];
+    else best = cand.find(c => c.xm >= 0.97 && c.xm <= PF_BLEED) || cand.slice().sort((a, b) => Math.abs(a.xm - 1.1) - Math.abs(b.xm - 1.1))[0]; // lowest (most 3D) tilt whose outer rails bleed past the sides by <= 40% (near end)
+    best = best || { d: 1500, zc: 520, el: 0.9 };
+    best.box = false; best.bottom = true;
     return (fitCache[key] = best);
   }
   function playCam() {
@@ -2565,7 +2635,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // play: subtle look toward the live ball, never enough to lose the flippers
     const base = playCam();
     const b = G.balls && G.balls().filter(x => x.state === 'play' || x.state === 'ramp')[0];
-    if (b && G.mode === 'play') {
+    if (b && G.mode === 'play' && !STEADY) { // v3.3 Steady Cam: no sway by default (?steady=0 brings it back)
       const k = 0.02; // gentle sway only: the whole table must stay inside the frame
       base.look.x += (b.x - 300) * k;
       base.pos.x += (b.x - 300) * k * 0.5;
@@ -2573,6 +2643,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     return base;
   }
 
+  const STEADY = !/[?&]steady=0\b/.test(location.search); // v3.3 Steady Cam (default on)
+  R3.steady = STEADY;
   function livePlay(G) {
     return G && G.mode === 'play' && !G.paused && !G.trans && (G.timeScale == null || G.timeScale > 0.85) && !(G.camHold > 0);
   }
@@ -2587,6 +2659,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     // During a live ball, only allow cameras that keep the flippers in frame — unless this is a
     // requested dramatic cut that also pauses or slows physics, so the player cannot lose the ball.
+    // v3.3 Steady Cam: while a ball is live the table holds still. Only The Void and Wizard Mode still get a camera move
+    // (and their slow-mo); every other cut (party, multiball, storm, ramp, skill, drain, save...) is ignored, with no slow-mo or shake.
+    if (STEADY && G && G.mode === 'play' && !/^(play|void|wizard)$/.test(name)) { R3.steadySkipped = (R3.steadySkipped || 0) + 1; return camName || 'play'; }
     const dramatic = !!(opt.scale != null && opt.scale < 0.85 || opt.hold > 0 || opt.pause);
     if (G && livePlay(G) && !dramatic && !/^(play|drain|save)$/.test(name)) name = 'play';
     camFrom = { pos: camCur.pos.clone(), look: camCur.look.clone(), fov: camCur.fov };
@@ -2648,7 +2723,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     // 3D Table: tighter, punchier shake (pull in 2D HUD shake too, damped and capped)
     const ext = (BP.R && BP.R.shake) || 0;
-    shake = Math.max(shake, ext * 0.55);
+    if (STEADY && G.mode === 'play' && !/^(void|wizard)$/.test(camName || '')) shake = 0; // v3.3: no shake in normal play
+    else shake = Math.max(shake, ext * 0.55);
     shake = Math.max(0, shake - dt * 10);
     const cap = Math.min(shake, 6);
     const jx = (Math.random() - 0.5) * cap * 2.6, jy = (Math.random() - 0.5) * cap * 2.0, jz = (Math.random() - 0.5) * cap * 1.4;
@@ -2764,7 +2840,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       x.strokeStyle = 'rgba(236,230,218,0.12)'; x.lineWidth = 1.2 * S; [[130, 140, 940], [455, 140, 940]].forEach(([lx, y0, y1]) => { x.beginPath(); x.moveTo(lx * S, y0 * S); x.lineTo(lx * S, y1 * S); x.stroke(); });
       x.strokeStyle = 'rgba(216,162,90,0.5)'; x.lineWidth = 2 * S; [[40], [560]].forEach(([lx]) => { x.beginPath(); x.moveTo(lx * S, 60 * S); x.lineTo(lx * S, 990 * S); x.stroke(); });
       // print signature + edition mark, small, near the apron
-      x.fillStyle = 'rgba(236,230,218,0.62)'; x.textAlign = 'center'; x.font = `600 ${9 * S}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      x.fillStyle = 'rgba(236,230,218,0.62)'; x.textAlign = 'center'; x.font = `600 ${9 * S}px ${FONT}`;
       if (x.letterSpacing !== undefined) x.letterSpacing = (2.2 * S) + 'px'; x.fillText('ART MADE BY AKIDCALLEDBEAST', 300 * S, 984 * S); if (x.letterSpacing !== undefined) x.letterSpacing = '0px';
       paperGrain(x, W, H, 0.06);
     }
@@ -2783,7 +2859,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       x.strokeStyle = 'rgba(230,227,222,0.16)'; x.lineWidth = 0.9 * S; x.setLineDash([3 * S, 2.4 * S]); x.beginPath(); x.moveTo(X, yy + 0.5); x.lineTo(X + W, yy + 0.5); x.stroke(); x.setLineDash([]); }
     x.restore(); }
   function paintAkcbField(name, x, W, H, S, imgs) {
-    const P = AKS, sans = '"Helvetica Neue", Helvetica, Arial, sans-serif', sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
+    const P = AKS, sans = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
     const disc = (cx, cy, r, col, a) => { x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.fill(); x.restore(); };
     const ring = (cx, cy, r, col, w) => { x.strokeStyle = col; x.lineWidth = w * S; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.stroke(); };
     if (name === 'bonus') {
@@ -3107,24 +3183,37 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     return grp;
   }
 
+  // v3.3 Clear characters: the real AKCB sprites (never redrawn) at their true aspect (they were squeezed into a 2:3 card), about 2.2x
+  // taller, unlit and not tone-mapped (true sRGB colour, no grey wash from the key light or fog), alpha-tested so the edges stay crisp,
+  // with a soft ink outline behind and a contact shadow under the pedestal so they separate from the light playfield. The card pivots at
+  // the feet and tilts most of the way toward the play camera, so the steep phone view no longer foreshortens them. The physics collider
+  // (r 15) is unchanged, so nothing about the ball path changes.
+  const CHAR_H = 80, CHAR_TILT = 0.72;
   function makeChar(c, im) {
-    const tex = texFromImg(im, maxAniso(4)); if (tex) { tex.premultiplyAlpha = false; } // v3.2: mipmapped (was LinearFilter only, which shimmered when the toys are small)
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.48, metalness: 0.04, envMapIntensity: 0.3, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(24, 36), mat);
-    plane.position.y = 20; plane.castShadow = false;
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4, 8, 8), AK ? vinyl(AKP.putty) : metal(0x9aa3b0));
-    stand.position.y = 4;
-    const ringCol = [0xa64dff, 0xd4ff00, 0xff3d8b, 0x00c8ff][(c.idx != null ? c.idx : (charRingN++)) % 4];
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(8.5, 1.6, 6, 20), AK ? vinyl(AKP.ink, { roughness: 0.5 }) : new THREE.MeshBasicMaterial({ color: new THREE.Color(ringCol).multiplyScalar(1.8) }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 1.4;
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(9, 10, 2.4, 16), AK ? vinyl(AKP.bone, { roughness: 0.55 }) : new THREE.MeshLambertMaterial({ color: 0x1c1f2a }));
-    if (AK) { mat.emissiveIntensity = 0.3; ped.material.userData.noPal = true; ring.material.userData.noPal = true; stand.material.userData.noPal = true; }
-    ped.position.y = 0.9;
-    const grp = new THREE.Group(); grp.add(ped, ring, stand, plane);
-    // keep the toys small (about 2.5 ball-heights)
+    const tex = texFromImg(im, maxAniso(8)); if (tex) { tex.premultiplyAlpha = false; }
+    const asp = im && im.width && im.height ? im.width / im.height : 0.42, h = CHAR_H * ((c.h && c.h > 40) ? 1.08 : 1), w = h * asp;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    mat.userData.noPal = true;
+    const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
+    const plane = new THREE.Mesh(geo, mat); plane.renderOrder = 4; plane.castShadow = false; plane.name = 'charSprite';
+    const omat = new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    omat.userData.noPal = true;
+    const ogeo = new THREE.PlaneGeometry(w * 1.12, h * 1.05); ogeo.translate(0, h * 1.05 / 2 - h * 0.025, 0);
+    const outline = new THREE.Mesh(ogeo, omat); outline.position.z = -0.6; outline.renderOrder = 3;
+    const bill = new THREE.Group(); bill.add(outline, plane); bill.position.y = 3.2; bill.name = 'charBill';
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(10, 11, 3.2, 20), AK ? vinyl(AKP.ink, { roughness: 0.5 }) : new THREE.MeshLambertMaterial({ color: 0x1c1f2a }));
+    ped.position.y = 1.6; if (AK) ped.material.userData.noPal = true;
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.35; sh.renderOrder = 1; sh.material.userData.noPal = true;
+    const grp = new THREE.Group(); grp.add(sh, ped, bill);
     grp.position.set(c.x, 0, c.y);
-    grp.userData = { c, baseY: 0, plane, mat };
+    grp.userData = { c, baseY: 0, plane: bill, mat, sprite: plane, h, w };
     return grp;
+  }
+  function faceCam(s) { // tilt the card (pivot at its feet) most of the way toward the camera
+    const b = s.userData.plane; if (!b || !camera) return;
+    const y = s.position.y + b.position.y;
+    b.lookAt(camera.position.x, y + (camera.position.y - y) * CHAR_TILT, camera.position.z);
   }
 
   function makeEyeGroup(r, glossy) {
@@ -3261,14 +3350,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (AK) { // v3.0: satin ink vinyl, a tone-on-tone BEAST, one thin bone keyline
       x.fillStyle = AKS.ink; x.fillRect(0, 0, 512, 1024);
       x.strokeStyle = 'rgba(230,227,222,0.35)'; x.lineWidth = 2; x.strokeRect(24, 24, 464, 976);
-      x.save(); x.translate(kind === 'L' ? 170 : 342, 960); x.rotate(-Math.PI / 2); x.fillStyle = AKS.graphite; x.font = '700 120px "Helvetica Neue", Helvetica, Arial, sans-serif'; if (x.letterSpacing !== undefined) x.letterSpacing = '20px'; x.fillText('BEAST', 0, 0); x.restore();
+      x.save(); x.translate(kind === 'L' ? 170 : 342, 960); x.rotate(-Math.PI / 2); x.fillStyle = AKS.graphite; x.font = '700 120px ' + FONT; if (x.letterSpacing !== undefined) x.letterSpacing = '20px'; x.fillText('BEAST', 0, 0); x.restore();
       const t3 = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t3.colorSpace = THREE.SRGBColorSpace;
       const m3 = vinyl(0xffffff, { map: t3, roughness: 0.55 }); m3.userData.noPal = true; return m3;
     }
     if (LOOK.pal) { // v2.5: satin black side panel, one thin amber pinstripe, quiet vertical type
       const g2 = x.createLinearGradient(0, 0, 0, 1024); g2.addColorStop(0, '#1b1e26'); g2.addColorStop(1, '#0b0c10'); x.fillStyle = g2; x.fillRect(0, 0, 512, 1024);
       x.strokeStyle = 'rgba(216,162,90,0.8)'; x.lineWidth = 3; x.strokeRect(22, 22, 468, 980);
-      x.save(); x.translate(kind === 'L' ? 150 : 362, 940); x.rotate(-Math.PI / 2); x.fillStyle = 'rgba(236,230,218,0.4)'; x.font = '300 64px "Helvetica Neue", Helvetica, Arial, sans-serif'; if (x.letterSpacing !== undefined) x.letterSpacing = '18px'; x.fillText('BEAST', 0, 0); x.restore();
+      x.save(); x.translate(kind === 'L' ? 150 : 362, 940); x.rotate(-Math.PI / 2); x.fillStyle = 'rgba(236,230,218,0.4)'; x.font = '300 64px ' + FONT; if (x.letterSpacing !== undefined) x.letterSpacing = '18px'; x.fillText('BEAST', 0, 0); x.restore();
       const t2 = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t2.colorSpace = THREE.SRGBColorSpace;
       const m2 = new THREE.MeshStandardMaterial({ map: t2, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.4, emissive: 0xffffff, emissiveMap: t2, emissiveIntensity: 0.12 }); m2.userData.noPal = true; return m2;
     }
@@ -3354,7 +3443,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // v3.0 AKCB backglass: a gallery poster on the light studio cyc. Ink BEAST wordmark, graphite PINBALL, the four real characters lined up
   // on soft contact shadows either side of the title, the ink DMD window. No skyline, no equalizer, no glow.
   function paintBackglassAkcb(x, c) {
-    const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
+    const SANS = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
     const g = x.createRadialGradient(512, 250, 40, 512, 300, 640); g.addColorStop(0, AKS.mist); g.addColorStop(0.6, AKS.studio); g.addColorStop(1, '#b9bbc0'); x.fillStyle = g; x.fillRect(0, 0, 1024, 640);
     const imgs = (BP.R && BP.R.imgs) || {}, line = [['hoodie', 96, 0], ['beast', 178, 1], ['floral', 262, 1], ['hat', 806, 1], ['raccoon', 900, 0]]; // v3.0: + the new BEAST
     line.forEach(([k, cx, row]) => { const im = imgs[k]; if (!im || !im.width) return; const h = row ? 236 : 262, w = h * im.width / im.height, by = row ? 318 : 326;
@@ -3371,7 +3460,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     backglassTex = tex; return tex;
   }
   function paintBackglassModern(x, c) { // v2.5: clean sans type, thin amber rules, generous space; same title block / DMD window positions
-    const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
+    const SANS = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
     x.fillStyle = 'rgba(12,17,28,0.72)'; x.fillRect(200, 92, 624, 296); // quiet panel behind the title so the skyline never fights the type
     x.strokeStyle = 'rgba(216,162,90,0.75)'; x.lineWidth = 1.5; x.strokeRect(212, 104, 600, 272);
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
@@ -3443,14 +3532,25 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     m.position.set(-224, 62, 0.8); m.renderOrder = 5; m.visible = false; m.name = 'weeklyCrown'; m.userData = { c, tex }; crownPlate = m; return m;
   }
   function updateCrownPlate(G) {
+    // v3.3 fix: the menu warm-up builds The Void's table too, which used to leave crownPlate pointing at the hidden Void backglass
+    const tg = tableGrp[G.tableName]; if (tg && tg.userData.crown) crownPlate = tg.userData.crown;
+    updateCrownPlate0(G);
+    // v3.3 Quiet HUD: on the 3D table the weekly crown plate only shows on the menu and briefly at the start of a game
+    if (crownPlate && crownPlate.userData.has) crownPlate.visible = G.mode !== 'play' || !BP.R.quietHud || !BP.R.quietHud() || (G.clock || 0) < (BP.R.crownShowUntil || 0);
+  }
+  function updateCrownPlate0(G) {
     if (!crownPlate || (G.tick = (G.tick || 0) + 1) % 30 !== 1 && crownPlate.userData.seen) return; crownPlate.userData.seen = true;
     const w = BP.weekly && BP.weekly.get(), key = w ? w.name + '|' + w.score + '|' + w.week : ''; if (key === crownKey) return; crownKey = key;
-    crownPlate.visible = !!w; if (!w) return;
+    crownPlate.visible = !!w; crownPlate.userData.has = !!w; if (!w) return;
     const c = crownPlate.userData.c, x = c.getContext('2d'); x.clearRect(0, 0, 280, 190);
     x.fillStyle = AK ? 'rgba(28,26,29,0.9)' : 'rgba(8,3,14,0.82)'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, 272, 182, 18) : x.rect(4, 4, 272, 182); x.fill(); x.strokeStyle = AK ? AKS.mustard : '#ffd23a'; x.lineWidth = 4; x.setLineDash([14, 7]); x.stroke(); x.setLineDash([]);
     BP.R.sprayCrown(x, 140, 62, 96, '#ffd23a', 11);
+    if (AK) { // v3.3 One Typeface: the crown plate in the shared sans, bone on ink (no stroke, no neon)
+      x.textAlign = 'center'; x.font = '600 38px ' + FONT; if (x.letterSpacing !== undefined) x.letterSpacing = '2px'; x.fillStyle = AKS.bone; x.fillText(String(w.name).toUpperCase(), 140, 134, 250);
+      x.font = '500 24px ' + FONT; x.fillStyle = 'rgba(230,227,222,0.72)'; x.fillText(BP.fmt(w.score), 140, 170, 250); if (x.letterSpacing !== undefined) x.letterSpacing = '0px';
+    } else {
     x.textAlign = 'center'; x.font = 'italic 900 40px Arial Black, Impact, sans-serif'; x.lineWidth = 7; x.strokeStyle = '#04050a'; x.strokeText(w.name, 140, 134); x.fillStyle = '#D4FF00'; x.fillText(w.name, 140, 134, 250);
-    x.font = 'italic 800 26px Arial, sans-serif'; x.strokeText(BP.fmt(w.score), 140, 170); x.fillStyle = '#ffffff'; x.fillText(BP.fmt(w.score), 140, 170, 250);
+    x.font = 'italic 800 26px Arial, sans-serif'; x.strokeText(BP.fmt(w.score), 140, 170); x.fillStyle = '#ffffff'; x.fillText(BP.fmt(w.score), 140, 170, 250); }
     crownPlate.userData.tex.needsUpdate = true;
   }
   function ensureDmd() {
@@ -3466,7 +3566,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const b = G.balls().find(o => o.ssT > 0.25); return b || null;
   }
   function dmdPeek(x, G, b, line2) {
-    const mod = !!LOOK.hud, SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif', lane = G.skillLane | 0, t = G.clock || 0;
+    const mod = !!LOOK.hud, SANS = FONT, lane = G.skillLane | 0, t = G.clock || 0;
     const bu = b.ssBlinkAt != null ? (t - b.ssBlinkAt) / 0.26 : 9, blink = bu >= 0 && bu < 1 ? Math.sin(bu * Math.PI) : 0;
     x.fillStyle = mod ? 'rgba(10,14,24,0.86)' : 'rgba(5,2,8,0.35)'; x.fillRect(0, 0, 256, 80);
     const L = [118, 150, 182];
@@ -3511,7 +3611,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       dmdTex.magFilter = THREE.LinearFilter;
       x.fillStyle = 'rgba(28,26,29,0.9)'; x.fillRect(0, 0, 256, 80);
       x.fillStyle = AKS.brick; x.fillRect(118, 43.5, 20, 1.5);
-      const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+      const SANS = FONT;
       x.fillStyle = AKS.bone; x.font = '600 21px ' + SANS; x.fillText(String(line1 || '').slice(0, 20), 128, 34, 244);
       { const t2 = String(line2 || '').slice(0, 24).toUpperCase(); x.fillStyle = '#c9ac5e'; x.font = '500 12px ' + SANS; const ls = x.letterSpacing !== undefined; if (ls) x.letterSpacing = '1.5px';
         const w2 = x.measureText(t2).width, k2 = w2 > 236 ? 236 / w2 : 1; x.save(); x.translate(128, 62); x.scale(k2, 1); x.fillText(t2, 0, 0); x.restore(); if (ls) x.letterSpacing = '0px'; }
@@ -3521,7 +3621,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       dmdTex.magFilter = THREE.LinearFilter;
       x.fillStyle = 'rgba(10,14,24,0.86)'; x.fillRect(0, 0, 256, 80);
       x.strokeStyle = 'rgba(216,162,90,0.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(78, 44.5); x.lineTo(178, 44.5); x.stroke();
-      const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+      const SANS = FONT;
       x.fillStyle = '#ece6da'; x.font = '500 21px ' + SANS; x.fillText(String(line1 || '').slice(0, 20), 128, 34, 244);
       { const t2 = String(line2 || '').slice(0, 24).toUpperCase(); x.fillStyle = '#d8a25a'; x.font = '400 12px ' + SANS; const ls = x.letterSpacing !== undefined; if (ls) x.letterSpacing = '1.5px';
         const w2 = x.measureText(t2).width, k2 = w2 > 236 ? 236 / w2 : 1; x.save(); x.translate(128, 62); x.scale(k2, 1); x.fillText(t2, 0, 0); x.restore(); if (ls) x.letterSpacing = '0px'; }
@@ -3579,8 +3679,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     x.fillStyle = '#ffffff'; if (AK && rect) { x.beginPath(); x.roundRect ? x.roundRect(1, 1, W - 2, H - 2, H * 0.5) : x.rect(0, 0, W, H); x.fill(); } else x.fillRect(0, 0, W, H);
     x.fillStyle = AK ? '#1c1a1d' : '#14101c'; x.textAlign = 'center'; x.textBaseline = 'middle';
     const fs = rect ? Math.floor(H * 0.68) : Math.floor(H * (String(ins.label).length > 2 ? 0.3 : 0.5));
-    x.font = '900 ' + fs + 'px Arial Black, Arial, sans-serif';
-    const label = String(ins.label); let f2 = fs; while (x.measureText(label).width > W * 0.9 && f2 > 8) { f2 = Math.floor(f2 * 0.9); x.font = '900 ' + f2 + 'px Arial Black, Arial, sans-serif'; }
+    const LF = AK ? ['600 ', 'px ' + FONT] : ['900 ', 'px Arial Black, Arial, sans-serif']; // v3.3: AKCB labels in the one typeface
+    x.font = LF[0] + fs + LF[1];
+    const label = String(ins.label); let f2 = fs; while (x.measureText(label).width > W * 0.9 && f2 > 8) { f2 = Math.floor(f2 * 0.9); x.font = LF[0] + f2 + LF[1]; }
     x.fillText(label, W / 2, H / 2 + 1);
     const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     return tex;
@@ -3730,18 +3831,29 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     grp.userData = { rp, curve }; return grp;
   }
 
+  let cabCrown = null;
   function cabinet() {
     const grp = new THREE.Group();
     const lean = !!(QSET[R3.quality] && QSET[R3.quality].lean);
     const wood = AK ? vinyl(AKP.ink, { roughness: 0.6 }) : lean ? new THREE.MeshLambertMaterial({ color: 0x161018 }) : new THREE.MeshStandardMaterial({ color: 0x161018, metalness: 0.22, roughness: 0.62, envMapIntensity: 0.35 });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(700, 16, 1180), wood);
     floor.position.set(300, -8.2, 530); floor.receiveShadow = true;
+    // v3.3 table only, full screen: a wide matte-ink cabinet body under and around the table, so whatever the camera sees past the
+    // rails, the backbox or the lockdown bar is dark cabinet - never a light studio. Basic material: it never catches the key light.
+    if (AK) { // v3.3: a tall cabinet head behind the backbox and a front deck + lockdown bar, so the frame is cabinet edge to edge
+      const head = new THREE.Mesh(new THREE.BoxGeometry(660, 1000, 60), vinyl(AKP.ink, { roughness: 0.62 })); head.position.set(300, 860, -128); head.name = 'cabinetHead'; head.material.userData.noPal = true; grp.add(head);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(700, 16, 520), vinyl(AKP.ink, { roughness: 0.6 })); deck.position.set(300, -8.2, 1370); deck.material.userData.noPal = true; grp.add(deck);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(660, 14, 26), vinyl(AKP.graphite, { roughness: 0.45 })); bar.position.set(300, 7, 1098); bar.name = 'lockdownBar'; bar.material.userData.noPal = true; grp.add(bar);
+    }
+    const surround = new THREE.Mesh(new THREE.BoxGeometry(4200, 20, 5200), new THREE.MeshBasicMaterial({ color: AK ? 0x161417 : 0x07040c }));
+    surround.position.set(300, -30, 900); surround.name = 'cabinetSurround'; surround.material.userData.noPal = true;
+    grp.add(surround);
     const wallL = new THREE.Mesh(new THREE.BoxGeometry(16, 90, 1100), paintSide('L')); wallL.position.set(8, 36, 500);
     const wallR = new THREE.Mesh(new THREE.BoxGeometry(16, 90, 1100), paintSide('R')); wallR.position.set(592, 36, 500);
     // modest far backdrop (same idea as the old wall, but it stays behind the backbox)
-    const back = new THREE.Mesh(new THREE.BoxGeometry(900, 1800, 24), new THREE.MeshBasicMaterial({ color: AK ? AKP.studio : 0x07040c }));
+    const back = new THREE.Mesh(new THREE.BoxGeometry(900, 1800, 24), new THREE.MeshBasicMaterial({ color: AK ? AKP.ink : 0x07040c }));
     back.position.set(300, 900, -220);
-    const lid = new THREE.Mesh(new THREE.PlaneGeometry(900, 1400), new THREE.MeshBasicMaterial({ color: AK ? AKP.mist : 0x08050e }));
+    const lid = new THREE.Mesh(new THREE.PlaneGeometry(900, 1400), new THREE.MeshBasicMaterial({ color: AK ? AKP.ink : 0x08050e }));
     lid.rotation.x = Math.PI / 2; lid.position.set(300, 800, 400);
     // backbox + backglass + live DMD
     ensureDmd();
@@ -3752,14 +3864,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(600, 250), glassMat);
     glass.position.set(300, 230, -48);
     glass.rotation.x = 0.22; // tilt toward the player
-    if (!AK) glass.add(makeEqLayer()); glass.add(makeCrownPlate());
+    if (!AK) glass.add(makeEqLayer()); glass.add(makeCrownPlate()); cabCrown = crownPlate; // v3.3: each table keeps its own crown plate
     const dmd = new THREE.Mesh(new THREE.PlaneGeometry(430, 96), new THREE.MeshBasicMaterial({ map: dmdTex, toneMapped: false }));
     dmd.position.set(300, 148, -38);
     dmd.rotation.x = 0.22;
     dmdMesh = dmd;
     const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 64; const cx = cc.getContext('2d');
-    if (AK) { cx.fillStyle = 'rgba(230,227,222,0.8)'; cx.font = '500 28px "Helvetica Neue", Helvetica, Arial, sans-serif'; cx.textAlign = 'center'; if (cx.letterSpacing !== undefined) cx.letterSpacing = '6px'; }
-    else if (LOOK.pal) { cx.fillStyle = 'rgba(236,230,218,0.82)'; cx.font = '400 30px "Helvetica Neue", Helvetica, Arial, sans-serif'; cx.textAlign = 'center'; if (cx.letterSpacing !== undefined) cx.letterSpacing = '6px'; }
+    if (AK) { cx.fillStyle = 'rgba(230,227,222,0.8)'; cx.font = '500 28px ' + FONT; cx.textAlign = 'center'; if (cx.letterSpacing !== undefined) cx.letterSpacing = '6px'; }
+    else if (LOOK.pal) { cx.fillStyle = 'rgba(236,230,218,0.82)'; cx.font = '400 30px ' + FONT; cx.textAlign = 'center'; if (cx.letterSpacing !== undefined) cx.letterSpacing = '6px'; }
     else { cx.fillStyle = '#D4FF00'; cx.font = 'italic 700 40px Arial, sans-serif'; cx.textAlign = 'center'; }
     cx.fillText('art made by akidcalledbeast', 512, 46);
     const creditTex = new THREE.CanvasTexture(cc); if (THREE.SRGBColorSpace) creditTex.colorSpace = THREE.SRGBColorSpace;
@@ -3833,7 +3945,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function buildTable(G, name, q) {
     const def = G.tables[name].def, world = G.tables[name].world, bonus = name === 'bonus';
     const grp = new THREE.Group(); grp.name = name;
-    grp.add(cabinet());
+    grp.add(cabinet()); grp.userData.crown = cabCrown; // v3.3: this table's crown plate
     grp.add(makePlayfield(name, q));
     { const gl = makeGlowOverlay(G, name); grp.add(gl); grp.userData.glow = gl; }
     if (!bonus) { if (!LOOK.print) grp.add(makePuddles(q)); makeInserts(grp, G, bonus); const td = makeTagDecal(q); grp.add(td); grp.userData.tag = td; }
@@ -4036,7 +4148,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function contactTex() { if (_cTex) return _cTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.35, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); _cTex = new THREE.CanvasTexture(c); return _cTex; }
   function contactGeo() { return _cGeo || (_cGeo = new THREE.PlaneGeometry(BALL_R * 3.4, BALL_R * 3.4)); }
-  function updateBalls(G) {
+  function updateBalls(G, dt) {
     const balls = G.balls ? G.balls() : [], sk = G.starAmount ? G.starAmount() : 0;
     ensureBalls(Math.max(5, balls.length + 1), R3.quality);
     for (let i = 0; i < ballPool.length; i++) {
@@ -4056,7 +4168,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       if (sk > 0.01) starEye(g, sk, G.clock); else if (g.userData.starG && g.userData.starG.star.visible) starEye(g, 0, G.clock);
       if ((b.vx || b.vy) && sk <= 0.01) {
         const sp = Math.hypot(b.vx, b.vy);
-        if (sp > 8) g.rotateOnWorldAxis(new THREE.Vector3(b.vy, 0, -b.vx).normalize(), (sp / BALL_R) * (1 / 60));
+        if (sp > 8) g.rotateOnWorldAxis(new THREE.Vector3(b.vy, 0, -b.vx).normalize(), (sp / BALL_R) * Math.min(1 / 30, dt || 1 / 60)); // v3.3: roll by real frame time, so 120 Hz spins at the true rate
       }
       if (sk <= 0.01 && g.userData.q0) g.userData.q0.copy(g.quaternion);
       if (g.userData.wet && g.userData.shine) g.userData.shine.position.copy(g.userData.shineOff).applyQuaternion((_iq || (_iq = new THREE.Quaternion())).copy(g.quaternion).invert()); // highlight stays put while the eye rolls
@@ -4119,20 +4231,19 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         y += 4;
       } else { s.position.x = c.x; s.position.z = c.y; }
       s.position.y = y;
-      if (s.userData.plane && camera) s.userData.plane.lookAt(camera.position.x, s.position.y + 20, camera.position.z);
+      faceCam(s);
       // stampede: highlight the current target
       if (G.event && G.event.kind === 'stampede' && G.event.i === i) {
         const p = 0.5 + 0.5 * Math.sin(G.clock * 10);
         s.scale.setScalar(1 + 0.15 * p);
-        if (s.userData.mat) s.userData.mat.emissiveIntensity = AK ? 0.3 + 0.15 * p : 0.7 + 0.5 * p;
-      } else { s.scale.setScalar(1); if (s.userData.mat) s.userData.mat.emissiveIntensity = AK ? 0.3 : 0.45; }
+      } else { s.scale.setScalar(1); }
     });
     // v3.0 new BEAST standee: Toy Bop / party bob like the four, plus a small wobble when a ball passes close by
     (grp.userData.standees || []).forEach(s => {
       const c = s.userData.c, party = G.partyUntil > G.gameTime, wob = c.wob || 0;
       s.position.set(c.x, s.userData.baseY + (c.hop || 0) * 18 + (party ? Math.abs(Math.sin(G.clock * 8 + 4)) * 6 : 0) + bopK * 9, c.y);
       s.rotation.z = Math.sin(G.clock * 28) * wob * 0.16;
-      if (s.userData.plane && camera) s.userData.plane.lookAt(camera.position.x, s.position.y + 20, camera.position.z);
+      faceCam(s);
     });
   }
 
@@ -4595,17 +4706,18 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const rain = !!(G.event && G.event.kind === 'rain');
     if (bonus || storm) { scene.fog.color.set(bonus ? 0x120814 : 0x0a1020); scene.fog.near = bonus ? 800 : 1100; scene.fog.far = bonus ? 2000 : 2600; scene.fog.density && (scene.fog.density = 0.001); }
     else { scene.fog.near = 4000; scene.fog.far = 8000; }
-    if (AK) { scene.fog.color.setHex(bonus ? AKP.ink : (storm ? AKP.slate : AKP.studio)); if (!bonus && !storm) { scene.fog.near = 2600; scene.fog.far = 6000; } }
+    if (AK) { scene.fog.color.setHex(bonus ? AKP.ink : (storm ? AKP.slate : AKP.ink)); /* v3.3: dark surround */ if (!bonus && !storm) { scene.fog.near = 2600; scene.fog.far = 6000; } }
     { // v3.2: the fitted camera can sit further back (longer lens), so the fog scales with the camera distance it was tuned for (~1650)
       const k = camCur.pos && camCur.look ? Math.max(1, camCur.pos.distanceTo(camCur.look) / 1650) : 1; scene.fog.near *= k; scene.fog.far *= k; }
-    renderer.setClearColor(AK ? (bonus ? AKP.ink : AKP.studio) : bonus ? 0x120814 : 0x120818, 1);
+    if (R3.bgProbe != null) renderer.setClearColor(R3.bgProbe, 1); else // test hook (v3.3): paint the bare background a probe colour
+    renderer.setClearColor(AK ? AKP.ink : bonus ? 0x120814 : 0x120818, 1);
     setLights(q, bonus, storm, rain);
     afterglowLights(G.afterglow ? G.afterglow() : 0, bonus);
     // show only the active table
     for (const k of Object.keys(tableGrp)) if (tableGrp[k]) tableGrp[k].visible = (k === G.tableName);
     const grp = ensureTable(G); bindTextures(grp);
     if (tableGrp.main && tableGrp.bonus) { tableGrp.main.visible = !bonus; tableGrp.bonus.visible = bonus; }
-    updateBalls(G);
+    updateBalls(G, dt);
     updateFlippers(G, grp, dt);
     updateBumpers(G, grp, dt);
     updateChars(G, grp, dt);
@@ -4633,6 +4745,48 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     updatePlanar(G, rec);
     updateCubeBall(G);
     renderScene(G, rec);
+    if (R3.warmed !== R3.quality && !/[?&]warm=0\b/.test(location.search) && warmSafe(G) && (R3._warmWait = (R3._warmWait || 0) + 1) > 2) { R3._warmWait = 0; warmup(G); }
+  }
+
+  // v3.3 No First-Hit Stutter: while the menu shows, build BOTH tables (main + The Void), bind their playfield textures, make every
+  // hidden effect mesh visible for one pass, compile every shader program, upload every texture and draw one real frame. The first
+  // bumper hit, Void trip or Beast Party then reuses warm programs/textures instead of compiling mid-play. Re-runs after a tier change.
+  function warmup(G) {
+    if (!renderer || !scene || !camera || !G || !G.tables) return false;
+    const t0 = performance.now(), before = (renderer.info.programs || []).length;
+    try {
+      for (const n of ['bonus', 'main']) { if (!G.tables[n]) continue; const g2 = Object.create(G); g2.tableName = n; bindTextures(ensureTable(g2)); }
+      ensureBalls(6, R3.quality);
+      const hidden = [];
+      scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+      const texs = new Set();
+      scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v); } });
+      try { renderer.compile(scene, camera); } catch (e) {}
+      try { // again in The Void's lighting + fog (and storm/rain), so those variants are ready too; the next frame restores the table's own
+        const fc = scene.fog ? scene.fog.color.getHex() : 0; setLights(R3.quality, true, false, false); renderer.compile(scene, camera);
+        setLights(R3.quality, false, true, true); renderer.compile(scene, camera); setLights(R3.quality, false, false, false); if (scene.fog) scene.fog.color.setHex(fc);
+      } catch (e) {}
+      if (renderer.initTexture) texs.forEach(tx => { try { renderer.initTexture(tx); } catch (e) {} });
+      try { // one real draw into a single corner pixel (screen-target programs, shadow pass, geometry buffers) - nothing visible flashes
+        const vp = new THREE.Vector4(), sc = new THREE.Vector4(), st = renderer.getScissorTest(); renderer.getViewport(vp); renderer.getScissor(sc);
+        renderer.setRenderTarget(null); renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+        const lines = []; scene.traverse(o => { if (o.isLine) { lines.push([o, o.frustumCulled]); o.frustumCulled = false; } }); // the flipper trail lines start empty
+        renderer.render(scene, camera);
+        setLights(R3.quality, true, false, false); renderer.render(scene, camera); setLights(R3.quality, false, false, false); // The Void's variant too
+        lines.forEach(([o, f]) => { o.frustumCulled = f; });
+        renderer.setViewport(vp); renderer.setScissor(sc); renderer.setScissorTest(st);
+      } catch (e) {}
+      hidden.forEach(o => { o.visible = false; });
+      for (const k of Object.keys(tableGrp)) if (tableGrp[k]) tableGrp[k].visible = (k === G.tableName);
+    } catch (e) { console.warn('[R3 warm]', e); }
+    R3.warmed = R3.quality; R3.warm = { ms: Math.round(performance.now() - t0), before, programs: (renderer.info.programs || []).length, textures: renderer.info.memory.textures };
+    return true;
+  }
+  R3.warmup = warmup;
+  function warmSafe(G) { // the menu, the table transition, or the first moments of a game while the ball still rests in the shooter lane
+    if (G.mode !== 'play' || G.trans) return true;
+    if ((G.gameTime || 0) > 2) return false;
+    return (G.balls ? G.balls() : []).every(b => Math.hypot(b.vx || 0, b.vy || 0) < 30);
   }
 
   function setQuality(q) {
@@ -4655,9 +4809,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   R3._paintPrint = paintPrint; R3.look = LOOK; R3.PAL = PAL; R3.palHex = palHex;
   R3.setLook = function (k, on) { if (!(k in LOOK)) return null; LOOK[k] = !!on; for (const g of ballPool) { scene.remove(g); if (g.userData.cs) scene.remove(g.userData.cs); } ballPool.length = 0; for (const n of Object.keys(tableGrp)) { if (tableGrp[n]) clearGroup(tableGrp[n]); delete tableGrp[n]; } lastQ = ''; if (bloom && bloom.grade) bloom.grade.value = LOOK.grade ? 1 : 0; if (lights) lights._style = null; if (BP.R) BP.R.hudKey = null; return LOOK[k]; };
   R3._eq = eqS; R3._eqU = eqU; R3._balls = () => ballPool; R3._crown = () => crownPlate;
-  Object.assign(R3, { _lights: lights, _bloomRef: () => bloom, init, resize, frame, setQuality, startCam, project, flippersVisible, canvas, playCam, hasWebGL, isPhone, flash, QSET, cabinetCam, domeCam, wetCam, skillCam, wizardCam, camLock: null, fullFrame: false });
+  Object.assign(R3, { _lights: lights, _bloomRef: () => bloom, _balls: () => ballPool, init, resize, frame, setQuality, startCam, project, flippersVisible, canvas, playCam, hasWebGL, isPhone, flash, QSET, cabinetCam, domeCam, wetCam, skillCam, wizardCam, camLock: null, fullFrame: false });
   BP.R3 = R3; window.R3 = R3;
-  if (AK) { const setAk = () => { try { document.body.classList.add('look-akcb', 'look-modern'); const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#cacbd0'); } catch (e) {} }; if (document.body) setAk(); else document.addEventListener('DOMContentLoaded', setAk); }
+  if (AK) { const setAk = () => { try { document.body.classList.add('look-akcb', 'look-modern'); const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#1c1a1d'); } catch (e) {} }; if (document.body) setAk(); else document.addEventListener('DOMContentLoaded', setAk); }
 })();
 
 /* ===== game.js ===== */
@@ -5577,7 +5731,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
 
   // ---------- game flow ----------
-  function startGame() {
+  function startGame() { G.gameSerial = (G.gameSerial || 0) + 1; // v3.3 Quiet HUD toasts reset per game
     AU.init(); resetGameState(); try { G.store.kick(); } catch (e) { } G.mode = 'play'; G.stats.games++; life('games'); G.dmdColor = null;
     if (hsPending()) { hsSet(false); G.score = HEAD_START; G.headStart = HEAD_START; } // Hide and Seek head start (both players in Pass & Play)
     if (G.playerCount === 2) { pSave(0); pSave(1); G.cur = 0; G.round = 1; G.stats.games2p = (G.stats.games2p || 0) + 1; }
@@ -5608,6 +5762,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
 
   // ---------- DMD ----------
   function updateDMD() {
+    try { quietToasts(); } catch (e) {}
     const d = G.dmd; d.clear(); const t = G.clock;
     let m = G.msgs[0];
     if (m) { if (!m.until) m.until = t + m.dur; if (t > m.until) { G.msgs.shift(); m = G.msgs[0]; if (m) m.until = t + m.dur; } }
@@ -5653,7 +5808,33 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     else right = 'VOID ' + (G.nextBonusAt >= 1e6 ? +(G.nextBonusAt / 1e6).toFixed(1) + 'M' : G.nextBonusAt / 1000 + 'K');
     d.text(right, 127 - d.width(right), 25, 1, 2);
     if (G.beastLeft > 0) d.center('2X', 25, 1, Math.floor(t * 4) % 2 ? 3 : 1);
-    G.hud = { kind: 'play', score: G.score, ball: G.ballNum, bt: ballTxt, pl: two ? [G.cur, G.scoreOf(0), G.scoreOf(1)] : 0, right, x2: G.beastLeft > 0 || G.wizardActive, x2on: (G.beastLeft > 0 || G.wizardActive) && Math.floor(t * 4) % 2 === 1, mb: !!G.multiballActive, mission: !!G.mission, wizard: !!G.wizardActive, tgt: G.targetLines() ? G.targetLines().join('|') : '' };
+    G.hud = { kind: 'play', score: G.score, ball: G.ballNum, bt: ballTxt, pl: two ? [G.cur, G.scoreOf(0), G.scoreOf(1)] : 0, right, x2: G.beastLeft > 0 || G.wizardActive, x2on: (G.beastLeft > 0 || G.wizardActive) && Math.floor(t * 4) % 2 === 1, mb: !!G.multiballActive, mission: !!G.mission, wizard: !!G.wizardActive, tgt: G.targetLines() ? G.targetLines().join('|') : '',
+      vtxt: 'VOID ' + (G.nextBonusAt >= 1e6 ? +(G.nextBonusAt / 1e6).toFixed(1) + 'M' : G.nextBonusAt / 1000 + 'K'), vp: Math.round(Math.max(0, Math.min(1, G.score / Math.max(1, G.nextBonusAt))) * 60) / 60 };
+  }
+  // v3.3 Quiet HUD (3D table): the score bar shows only the score, the ball and the Void meter. Everything else that used to sit in a
+  // pill (mission, multiball jackpots, 2X BEAST / Wizard, the Beat-My-Score target, the weekly crown, the daily challenge) appears as a
+  // short clean toast when it changes, then gets out of the way. Old School keeps its pills.
+  const QH = { ball: -1, cur: -1, mission: false, mb: false, x2: false, tgtHit: false, ch: '', game: 0 };
+  G.quiet = QH;
+  function quietToasts() {
+    if (!R.quietHud || !R.quietHud() || G.mode !== 'play' || G.tableName !== 'main') return;
+    const tl = G.targetLines ? G.targetLines() : null;
+    const h = { ball: G.ballNum, tgt: tl ? tl.join('|') : '', mission: !!G.mission, mb: !!G.multiballActive, x2: G.beastLeft > 0 || !!G.wizardActive,
+      mtxt: G.mission ? MISSIONS[G.mission.i].name + '  ' + G.mission.need + ' IN ' + Math.ceil(G.mission.left) + 'S' : '' };
+    const toast = R.toast; if (!toast) return;
+    if (QH.game !== G.gameSerial) { QH.game = G.gameSerial; QH.ball = -1; QH.cur = -1; QH.tgtHit = false; QH.mission = QH.mb = QH.x2 = false; QH.ch = ''; }
+    if (h.ball !== QH.ball || G.cur !== QH.cur) { // ball start: the friend's target (if any), else the weekly crown, plus the challenge callout
+      QH.ball = h.ball; QH.cur = G.cur; R.chShowUntil = G.clock + 4;
+      if (h.tgt && !/!$/.test(h.tgt.split('|')[0])) { const [a, b] = h.tgt.split('|'); toast(a, b); }
+      else if (h.ball === 1) { const w = BP.weekly && BP.weekly.get && BP.weekly.get(); if (w) { toast('WEEKLY CROWN', String(w.name).toUpperCase() + '  ' + BP.fmt(w.score)); R.crownShowUntil = G.clock + 4; } }
+    }
+    if (h.tgt) { const hit = /!$/.test(h.tgt.split('|')[0]); if (hit && !QH.tgtHit) { const [a, b] = h.tgt.split('|'); toast(a, b); } QH.tgtHit = hit; }
+    if (h.mission && !QH.mission) toast('MISSION', h.mtxt);
+    if (h.mb && !QH.mb) toast('MULTIBALL', 'JACKPOTS LIT');
+    if (h.x2 && !QH.x2) toast(G.wizardActive ? 'WIZARD MODE' : '2X BEAST', 'DOUBLE SCORING');
+    QH.mission = h.mission; QH.mb = h.mb; QH.x2 = h.x2;
+    const line = G.challengeLine ? G.challengeLine() : '';
+    if (line !== QH.ch) { const scoreType = G.ch && G.ch.def && G.ch.def.ev === 'score' && !G.ch.done; if (QH.ch && !scoreType) R.chShowUntil = G.clock + 3.5; QH.ch = line; }
   }
 
   // ---------- UI overlays ----------
@@ -6197,7 +6378,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function pdown(e) {
     if (G.mode !== 'play' || G.paused) return;
     e.preventDefault(); AU.init();
-    const ly = (e.clientY - R.oy) / R.s, lx = (e.clientX - R.ox) / R.s;
+    const ly = (e.clientY - R.oy) / (R.sy || R.s), lx = (e.clientX - R.ox) / R.s;
     let role;
     if (ly > R.LH * 0.8 && lx > 300 && waitingInLane()) role = 'plunger';
     else role = e.clientX < window.innerWidth / 2 ? 'L' : 'R';
@@ -6206,17 +6387,46 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function pup(e) { const r = pointers.get(e.pointerId); if (!r) return; pointers.delete(e.pointerId); if (![...pointers.values()].includes(r)) G.input[r] = false; }
 
   // ---------- loop ----------
+  // v3.3 120 Hz Glide: physics still runs in fixed 1/120 s steps (deterministic, untouched). Each rendered frame draws the balls and
+  // flippers blended between the last two physics states by alpha = leftover / STEP, so motion is smooth at any refresh rate
+  // (60, 90, 120 Hz ProMotion) instead of stepping 0, 1 or 2 physics ticks per frame. The real state is restored right after
+  // drawing. requestAnimationFrame is never throttled, so the table renders at the display's own rate. ?glide=0 turns it off.
+  const GL = G.glide = { on: !/[?&]glide=0\b/.test(location.search), alpha: 0, frames: 0, steps: 0, lerped: 0 };
+  function glideSnap() {
+    const w = G.world(); if (!w) return;
+    for (const b of w.balls) { b._px = b.x; b._py = b.y; b._ps = b.state; }
+    for (const f of w.flippers) f._pa = f.angle;
+  }
+  const glideSave = [];
+  function glideApply(a) {
+    glideSave.length = 0; const w = G.world(); if (!w) return;
+    for (const b of w.balls) {
+      if (b._px == null || b._ps !== b.state) continue; const dx = b.x - b._px, dy = b.y - b._py;
+      if (dx * dx + dy * dy > 3600) continue; // a teleport (serve, kickout, table switch): never smear it
+      glideSave.push(b, b.x, b.y); b.x = b._px + dx * a; b.y = b._py + dy * a;
+    }
+    for (const f of w.flippers) { if (f._pa == null) continue; glideSave.push(f, f.angle, null); f.angle = f._pa + (f.angle - f._pa) * a; }
+    GL.lerped = glideSave.length / 3;
+  }
+  function glideRestore() {
+    for (let i = 0; i < glideSave.length; i += 3) { const o = glideSave[i]; if (glideSave[i + 2] === null) o.angle = glideSave[i + 1]; else { o.x = glideSave[i + 1]; o.y = glideSave[i + 2]; } }
+    glideSave.length = 0;
+  }
   let last = performance.now(), acc = 0;
   function loop(now) {
     let dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!G.paused) {
       G.clock += dt; const ts = (G.timeScale == null ? 1 : G.timeScale); acc += dt * ts; let n = 0;
-      while (acc >= STEP && n < 32) { safeStep(); acc -= STEP; n++; }
+      while (acc >= STEP && n < 32) { if (GL.on && G.mode === 'play') glideSnap(); safeStep(); acc -= STEP; n++; }
       if (n === 32) acc = 0;
+      GL.steps += n;
     }
+    GL.frames++;
     frameFx(dt);
     if (HSK.state !== 'off') hsTick(now);
-    try { updateDMD(); R.frame(G, G.paused ? 0 : dt); } catch (err) { logErr(err); }
+    const lerp = GL.on && G.mode === 'play' && !G.paused;
+    GL.alpha = lerp ? Math.max(0, Math.min(1, acc / STEP)) : 1;
+    try { updateDMD(); if (lerp) glideApply(GL.alpha); R.frame(G, G.paused ? 0 : dt); } catch (err) { logErr(err); } finally { glideRestore(); }
     requestAnimationFrame(loop);
   }
   function safeStep() { try { if (G.mode === 'play') step(); } catch (err) { logErr(err); } }

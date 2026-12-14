@@ -304,9 +304,9 @@ body.look-modern .locker dt { font-size: 9px; letter-spacing: .3px; line-height:
    accents brick #99323d / denim #262f5d / mustard #ad903f (deepened to #8a6d24 for text on light). No glow, no neon, flat fields. ---- */
 body.look-akcb { --ink: #e6e3de; --amber: #8a6d24; --olive: #4b5840; --bone: #1c1a1d; --steel: #5d5f66; --hair: rgba(28,26,29,.16);
   --ak-ink: #1c1a1d; --ak-bone: #e6e3de; --ak-mist: #dcdde1; --ak-studio: #cacbd0; --ak-graphite: #423f42; --ak-cocoa: #47291f; --ak-camel: #a88e78; --ak-brick: #99323d; --ak-mustard: #ad903f; }
-body.look-akcb .overlay { background: rgba(202,203,208,.55); }
-body.look-akcb #start { background: rgba(202,203,208,.9); }
-body.look-akcb.table-3d #start { background: rgba(202,203,208,.34); }
+body.look-akcb .overlay { background: rgba(22,20,23,.62); }
+body.look-akcb #start { background: rgba(22,20,23,.9); }
+body.look-akcb.table-3d #start { background: rgba(22,20,23,.42); }
 body.look-akcb .panel, body.look-akcb.table-3d #start .panel { background: linear-gradient(180deg, rgba(240,240,241,.9), rgba(222,223,226,.92)); border: 1px solid rgba(28,26,29,.1); color: var(--ak-ink);
   box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 18px 44px rgba(28,26,29,.18); }
 body.look-akcb .crew img { filter: drop-shadow(0 7px 6px rgba(28,26,29,.22)); }
@@ -357,7 +357,7 @@ body.look-akcb:not(.table-3d) #hud #btn-pause { background-image: url("data:imag
 body.look-akcb:not(.table-3d) #hud #btn-mute { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11'/%3E%3C/svg%3E"); }
 body.look-akcb:not(.table-3d) #hud #btn-mute.muted { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h3l4-3.5v12l-4-3.5H5z'/%3E%3Cpath d='M16 10l4 4M20 10l-4 4'/%3E%3C/svg%3E"); }
 /* v3.0: the page behind the canvas is the studio too (no black bars beside the table on phones); Old School keeps a dark ink surround */
-html:has(body.look-akcb.table-3d), body.look-akcb.table-3d { background: #cacbd0; }
+html, body, html:has(body.look-akcb), body.look-akcb { background: #161417; } /* v3.3: dark everywhere (was the light studio in 3D) */
 html:has(body.look-akcb:not(.table-3d)), body.look-akcb:not(.table-3d) { background: #1c1a1d; }
 
 /* ---- v3.1 leaderboard: table switch, period tabs, status line, X-handle names ---- */
@@ -398,6 +398,32 @@ input#entry-name { text-transform: none; letter-spacing: .02em; }
   #board .board-head .hero-in { height: 64px; } #board .board-head h2 { font-size: 17px; } #board .board li { padding: 3px 10px; margin: 2px 0; font-size: 14px; }
   #board .lb-tables button, #board .lb-tabs button { padding: 5px 4px; font-size: 12px; }
 }
+
+/* ---- v3.3 Quiet HUD toast: one clean transient callout under the score bar (AKCB ink panel, bone type, no neon) ---- */
+#bp-toast { position: fixed; left: 50%; top: 120px; z-index: 6; transform: translate(-50%, -6px); opacity: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 16px 8px; border-radius: 12px; max-width: 78vw;
+  background: rgba(22,20,23,.86); border: 1px solid rgba(230,227,222,.14); color: #e6e3de; font-family: var(--sans);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .22s ease, transform .22s ease; text-align: center; }
+#bp-toast.show { opacity: 1; transform: translate(-50%, 0); }
+#bp-toast b { font: 600 12px/1.2 var(--sans); letter-spacing: 2.4px; text-transform: uppercase; }
+#bp-toast span { font: 500 11px/1.2 var(--sans); letter-spacing: 1.2px; color: rgba(230,227,222,.7); font-variant-numeric: tabular-nums; }
+
+/* ---- v3.3 main-menu HIGH SCORES button: first button under the title (same row as HOW TO PLAY, so the menu is no taller), above the fold ---- */
+.hs-row { margin: 10px 0 10px; flex-wrap: nowrap; gap: 8px; }
+.hs-row button { margin: 0; padding: 11px 10px; font: 600 14px/1 var(--sans, system-ui), sans-serif; letter-spacing: 2.4px; text-transform: uppercase; white-space: nowrap; }
+.hs-row .hs-btn { flex: 1.6; border: 1.5px solid rgba(255,255,255,.5); }
+.hs-row #btn-help { flex: 1; letter-spacing: 1.4px; font-weight: 500; }
+body.look-akcb .hs-row .hs-btn { color: var(--ak-ink); background: rgba(255,255,255,.75); border: 1.5px solid var(--ak-ink); }
+body.look-akcb .hs-row .hs-btn::after { content: " \203A"; letter-spacing: 0; }
+
+/* ---- v3.3 One Typeface: a single refined sans (Helvetica Neue on iPhone / Mac, the same stack everywhere) with one size/weight scale:
+   300 display, 500 text, 600 labels; uppercase labels tracked, numbers tabular. Applies to the AKCB menus, board, entry, HUD toasts. ---- */
+body.look-akcb, body.look-akcb * { font-family: var(--sans) !important; font-style: normal !important; }
+body.look-akcb .daily .dn, body.look-akcb .locker dd, body.look-akcb .final, body.look-akcb .rival, body.look-akcb .beat-pill,
+body.look-akcb .crown-pill, body.look-akcb .snap-side b, body.look-akcb input#entry-name, body.look-akcb .board, body.look-akcb .entry-2p { font-weight: 600 !important; }
+body.look-akcb .table-btn, body.look-akcb .pl-btn, body.look-akcb button, body.look-akcb .dl, body.look-akcb .dh, body.look-akcb .lk-h { font-weight: 500 !important; }
+body.look-akcb .board, body.look-akcb .locker dd, body.look-akcb .final, body.look-akcb #entry-score, body.look-akcb input#entry-name { font-variant-numeric: tabular-nums; }
+body.look-akcb .hs-row .hs-btn { font-weight: 600 !important; }
 </style>
 </head>
 <body>
@@ -424,6 +450,7 @@ input#entry-name { text-transform: none; letter-spacing: .02em; }
     <h1 class="logo" aria-label="Beast PinBall by Ogbe"><span>BEAST</span><em>PinBall</em></h1>
     <p class="by">by Ogbe</p>
     <p class="tag">Roll the eyeball. Light the toys. Teleport to the Void.</p>
+    <div class="row hs-row"><button type="button" id="btn-scores" class="hs-btn" aria-label="High Scores: open the online leaderboard">HIGH SCORES</button><button type="button" id="btn-help">HOW TO PLAY</button></div>
     <p id="beat-pill" class="beat-pill hidden"></p>
     <p id="crown-pill" class="crown-pill hidden" aria-live="polite"><span id="crown-ico" class="crown-ico" aria-hidden="true"></span><span class="cw">THIS WEEK'S CROWN</span><b id="crown-name"></b><span id="crown-score"></span></p>
     <div id="daily" class="daily" aria-live="polite">
@@ -442,7 +469,7 @@ input#entry-name { text-transform: none; letter-spacing: .02em; }
       <button type="button" id="btn-play-3d" class="table-btn table3d" aria-pressed="false">3D Table</button>
     </div>
     <button type="button" id="btn-play" class="big" hidden tabindex="-1" aria-hidden="true">PLAY</button>
-    <div class="row"><button type="button" id="btn-scores">HIGH SCORES</button><button type="button" id="btn-help">HOW TO PLAY</button></div>
+
     <p id="hs-note" class="hs-note hidden" aria-live="polite"></p>
     <div id="locker" class="locker fresh" aria-label="Stats Locker: your lifetime stats on this device">
       <div class="lk-h">STATS LOCKER</div>
