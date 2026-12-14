@@ -4,6 +4,8 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
+**v3.3** makes the screen calm and steady, and shows only the table. The 3D score bar shows just the score, the ball and the Void meter, and everything else appears as short callouts. The camera holds still except for The Void and Wizard Mode. The ball and flippers glide smoothly at up to 120 Hz, and nothing is compiled mid-game, so the first hit no longer stutters. One typeface runs through everything. No white or light background shows anywhere, the AKCB characters are bigger and clearer, and a HIGH SCORES button sits on the main menu. The table fills the whole screen edge to edge, in 3D and in Old School. Gameplay, audio, the online leaderboard and Void timing are unchanged.
+
 **v3.2** makes the 3D table fill the screen on every iPhone (portrait, landscape and in-app browser heights), puts the landscape menu and High Scores in two columns, and sharpens the picture (native-resolution Old School, higher-resolution playfield art, a soft clear-coat gloss). The online leaderboard, X handles and Void timing are unchanged.
 
 **v3.1** adds a global online leaderboard (LootLocker): All-Time, This Week and Today tabs for each table, with your X handle as your name, a global Weekly Crown, and an offline fallback with a retry queue. The client-side Game API key in `js/config.js` is public by design; no server key is used.

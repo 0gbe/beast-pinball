@@ -1,5 +1,26 @@
 # Beast PinBall changelog
 
+## v3.3 — 2026-12-09 (calmer, steadier, smoother; table only on the whole screen; includes v3.2)
+
+### Release notes
+- **Full-screen table (Ogbe, t47u).** The 3D play camera frames the *playfield* edge to edge and never pulls back to fit the backbox or backglass: the far end sits just under the score bar and the apron on the bottom edge, with the outer rails reaching or bleeding a little past the sides. Measured on iPhone 16 Pro (402x874 and in-app 402x650-720) the playfield covers at least 95% of the width (median row) and over 99% of the height under the score bar; the far end narrows with perspective (narrowest rows about 89-96% on the shortest in-app views). In landscape it fills the height and is centred. Old School scales to fill the screen in portrait (no margins); landscape fills the height, centred.
+- **Quiet HUD.** On the 3D table the score bar shows only the score, the ball number and the Void meter (with a thin bar filling toward the next Void). Missions, multiball, 2X BEAST and Wizard Mode, the Beat-My-Score target and the weekly crown now appear as short, clean callouts under the score bar when they matter, then fade out. The daily challenge line on the apron and the crown plate on the backglass appear only briefly. Old School keeps its own HUD.
+- **Steady Cam.** During play the 3D table holds still: no idle sway, no shake, and no camera cuts or slow-motion for parties, multiball, storms, ramps, skill shots or drains. The Void and Wizard Mode keep their camera moves. `?steady=0` brings back the old camera.
+- **120 Hz Glide.** Physics still runs in fixed 1/120 s steps, so the game plays exactly the same. Each frame now draws the ball and flippers blended between the last two physics steps, so motion is smooth at any refresh rate, up to 120 Hz on ProMotion iPhones like the 16 Pro. The game never caps the frame rate, and ball spin follows real frame time. `?glide=0` turns this off.
+- **No first-hit stutter.** While the table loads and the ball rests in the shooter lane, both tables (the main table and The Void) are built and every shader, texture and effect is compiled and uploaded, including The Void's, storm and rain lighting. The first bumper hit, Beast Party, multiball or Void trip no longer hitches.
+- **One typeface.** One refined sans (Helvetica Neue on iPhone and Mac, with the same stack everywhere else) and one scale of sizes and weights across the HUD, menus, High Scores, backglass, crown plate, insert labels and score display. No italics or heavy display faces in the AKCB look.
+- **Table only, on the whole screen.** No white or light-grey studio space shows anywhere. The page, Safari's theme bar, the 3D background, the score bar and the menu backdrop are dark cabinet ink. A matte-ink cabinet body, a tall cabinet head and a front deck with a lockdown bar surround the table. The camera puts the rails edge to edge, prefers the table over the whole backbox, and sits the front of the cabinet on the bottom edge. Old School has no light margins either.
+- **Characters you can see.** The real AKCB sprites (never redrawn) are about 2.2 times taller on the 3D table and drawn at their true shape (before, they were squeezed into a 2:3 card). They tilt toward the camera so the steep phone view no longer squashes them, and they show their true colours without lighting, tone-mapping or fog washing them out. Each one has a soft ink outline and a contact shadow so it stands out from the playfield. Their colliders are unchanged, so the ball path and gameplay are the same. On Old School they are 14% larger, with a soft light backing against the dark playfield.
+- **HIGH SCORES on the main menu.** A clear HIGH SCORES button sits right under the title (sharing its row with HOW TO PLAY, so the menu is no taller than before), visible without scrolling on every iPhone 16 Pro view: Safari, the in-app browser and landscape. It opens the online leaderboard, and MENU returns to the main menu without starting a game.
+
+### How it works
+- Quiet HUD: `R.quietHud()` (3D + AKCB look), `quietPlay()` in `render.js`, `quietToasts()` in `game.js` (rising edges per game), `R.toast()` (`#bp-toast`), `R.chShowUntil` / `R.crownShowUntil`. `?quiet=0` restores the pills.
+- Steady Cam: `STEADY` in `render3d.js` (`startCam` drops non-Void/Wizard cuts during play and counts them in `R3.steadySkipped`; no shake; the 2D overlay shake is zeroed with it).
+- Glide: `G.glide` in `game.js` (snapshots before each `safeStep`, `alpha = acc / STEP`, applied around `R.frame` and restored in a `finally`).
+- Warm-up: `R3.warmup()` / `R3.warm` (`renderer.compile` in the table, Void and storm/rain lighting, `initTexture`, and one real draw into a single pixel, so nothing flashes).
+- Background: `cabinetSurround`, `cabinetHead`, `lockdownBar`, ink clear/fog, `FIT_MX` 0.004, bottom-aligned fit (`?fitc=1` centres it); `R3.bgProbe` is a test hook.
+- Tests: `tests/v33-polish.mjs` (65 checks) and `tests/v251-fit.mjs`, now with a background-exposure check on every 3D viewport and the HIGH SCORES button on every menu viewport.
+
 ## v3.2 — 2026-12-09 (the table fits the screen + a sharper picture; includes v3.1)
 
 ### Release notes
