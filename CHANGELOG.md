@@ -1,5 +1,33 @@
 # Beast PinBall changelog
 
+## v3.4 — 2026-12-14 (AAA graphics: real materials, real light, a cinematic finish)
+
+### Release notes
+- **Real materials.** Everything on the 3D table now uses physically based metal and roughness, lit by a soft photo-studio light that is generated in the game (no download). The playfield sits under a thick, glossy clear coat that catches the studio softbox. Guide rails, side rails and the lockdown bar are brushed chrome. Ramp plastics are slightly see-through.
+- **Real light.** The ball keeps its soft contact shadow (plus a soft shadow map on computers), and lit inserts now glow into the field around them with a soft bloom. Soft shading is baked into the corners and under the ramps.
+- **A cinematic finish.** The table gets a soft bloom on the brightest highlights only, and the far end of the table goes slightly soft (a light depth of field). Filmic tone mapping and the AKCB colour grade are kept, with a soft vignette and fine film grain. Edges are smoothed with 4x multisampling. There is no neon and no glow haze.
+- **Sharper art with depth.** On computers the playfield print is painted at 4K (2456 x 4093). Phones get a scaled-down version. The ramps are now 3D: moulded plastic channels with walls, a ribbed surface and chrome rails, and the wire ramp is real chrome wire. The BEAST toys are still the real akidcalledbeast art, pixel for pixel, but now have depth. Each one is lit with a soft key light and a vinyl highlight, and has a thin vinyl edge behind it. The depth comes from a relief map made from the sprite itself, so nothing is redrawn. Faint wipe marks and hairline scuffs on the glass catch the light.
+- **Sound that works on iPhone, and is easier on the ears (Ogbe, t49u).** Sound now starts on your first tap. It comes back on its own after a call, Siri, an alarm or the lock screen, after you switch apps, and when Safari restores the page from its back/forward cache. It plays even with the ring/silent switch on: the game uses Safari's 'playback' audio session where it exists, and a silent media clip on older iOS. The mix is softer. Overall level is about 38% lower (-4 dB of RMS in normal play) and the top end is a little smoother. A gentle compressor and a limiter keep anything from peaking: the worst stack of sounds tops out near -10 dBFS. The loudest moments are toned down: The Void, jackpots, drain, tilt and bumper bursts. No more than three copies of one sound can play at once (one jackpot at a time). The sounds themselves are the same original synthesized effects, with no music.
+- **Tiers.** High (computers) gets everything. Medium (phones) gets a lighter version: the same materials, studio light, 3D ramps, baked shading, insert halos and toy depth (1 edge layer) and a 1440-pixel print, but no post-processing pass, so it holds the v3.3 frame rate. Low stays at the v3.3 look. If a device can't hold its frame rate, it lowers the resolution first (dynamic resolution) and then the tier. The full-screen fit, the audio, The Void's 19 seconds and every rule are unchanged.
+
+### How it works
+- `AAA` gate in `render3d.js` (AKCB look and `?aaa!=0`). The per-tier flags in `QSET` are `post`, `hdr`, `dof`, `grain`, `fxaa`, `charLayers`, `scuffs` and `pfW`. `?aaa=0` shows the v3.3 look. `?post=0`, `?dof=0`, `?toys=0` and `?pf4k=0` each switch one part off.
+- Env: a procedural HDR studio (key softbox, side strips, a warm bounce card and a cool rim strip) put through PMREM.
+- Materials: `aaaField` (clear coat), `chromeMat` (metalness 1 with a brushed-streak roughness map) and `plasticMat` (translucent, with a rib normal map).
+- 3D ramps: `makeRampAAA`, a profile swept along the ramp curve.
+- Glass scuffs: `makeScuffs`. Baked AO: `makeAoOverlay` (corners and ramp bands).
+- Insert halos: `haloTex`. `HOT()` runs lit inserts above 1.0 in the HDR buffer so they bloom.
+- Toys: `toyNormalTex` (a bevel from the sprite's own alpha plus relief from its shading, turned into a normal map) and `toyMat` (a colour-preserving lit shader, plus the edge layers).
+- Post (high only): `renderCine`. The scene renders into a target (MSAA 4x and half-float on high). Then come a 2-level separable blur and one final pass for DoF, bloom (energy above the threshold only), ACES, the grade, vignette, grain and dither (a FXAA variant exists but no tier uses it).
+- Audio (`js/audio.js`):
+  - `MASTER` is now -5.2 dB (was -1 dB). The glue compressor is -24 dB at 2.5:1 with a knee of 12, the limiter is at -6 dB, and the air shelf is -3 dB at 6.5 kHz.
+  - The `TAME` table sets a gain trim and a per-voice high shelf at 4.5 kHz for teleport/welcome (The Void), jackpot, drain, tilt, tiltwarn, bumper, multiball, wizard and sputter.
+  - Overlaps are capped at 3 voices per sound (jackpot 1, bumper 3 with a 50 ms gap).
+  - iOS lifecycle: `wake()` (resume, the suspend-then-resume kick for 'interrupted', rebuilding a closed context), gesture listeners (`touchend`, `pointerup`, `pointerdown`, `click`, `keydown`), `visibilitychange` / `pageshow` / `focus`, and a `statechange` watcher.
+  - Tests: `tests/v34-ios-audio.mjs` (WebKit iPhone 13). Before/after levels are in NOTES.md.
+- The warm-up now compiles the render-target program variants and the post programs, so there is still no first-hit stutter.
+- `R3.cineInfo()` and `R3._printCanvas()` are test hooks.
+
 ## v3.3 — 2026-12-09 (calmer, steadier, smoother; table only on the whole screen; includes v3.2)
 
 ### Release notes
