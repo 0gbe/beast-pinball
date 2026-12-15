@@ -697,7 +697,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // v2.2 (3D table only): Wizard Mode open/close and the 3D skill shot
     wizard: D('stg', 0, 0, 0, 1, 1, 0, -12, 0.3), wizardEnd: D('stg', 0, 0, 0, 1, 1, 0, -14, 0.5), skill3d: D('stg', 0, 0, 0.3, 1, 0.3, 0, -14, 0.5),
   };
-  const MASTER = dB(-1); // v2.5.1 softer SFX: overall level
+  // v3.4 (Ogbe t49u, "don't make sounds very overwhelming"): the master is 38% lower (-1 dB -> -5.2 dB), the bus compressor is gentler but
+  // catches more, the top end is trimmed a little more, and the loud moments (The Void, jackpot, drain, tilt, bumper bursts) are tamed:
+  // a few dB down, a soft high shelf on each voice, and fewer identical copies allowed to overlap. Same sounds, same character.
+  const TAME = { teleport: [-3, -3], welcome: [-3, -3], jackpot: [-3.5, -3], drain: [-3, -2.5], tilt: [-3.5, -3], tiltwarn: [-2.5, -2.5], bumper: [-2, -2.5], multiball: [-2, -2], wizard: [-2, -2], sputter: [-2, -2] };
+  for (const k in TAME) if (DEF[k]) { DEF[k].gain += TAME[k][0]; DEF[k].hs = TAME[k][1]; }
+  DEF.bumper.max = 3; DEF.bumper.gap = 0.05; DEF.jackpot.max = 1; DEF.jackpot.gap = 0.25; // bursts: fewer identical overlaps
+  for (const k in DEF) if (k !== 'coqui' && DEF[k].max > 3) DEF[k].max = 3; // at most 3 copies of any one sound at once (the frog chorus is one 6-chirp phrase)
+  const MASTER = dB(-5.2); // v3.4: was dB(-1) in v2.5.1-v3.3 (0.62x amplitude)
 
   // ---------- decoding ----------
   function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -739,15 +746,15 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const clip = ctx.createWaveShaper(), N = 4096, curve = new Float32Array(N), ceil = dB(-1.2), knee = dB(-6);
     for (let i = 0; i < N; i++) { const x = i / (N - 1) * 2 - 1, ax = Math.abs(x); curve[i] = Math.sign(x) * (ax <= knee ? ax : knee + (ceil - knee) * Math.tanh((ax - knee) / (ceil - knee))); }
     clip.curve = curve; clip.oversample = '4x'; clip.connect(g.out);
-    const lim = ctx.createDynamicsCompressor(); Object.assign(lim, {}); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    const lim = ctx.createDynamicsCompressor(); Object.assign(lim, {}); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
     lim.connect(clip);
-    const glue = ctx.createDynamicsCompressor(); glue.threshold.value = -20; glue.knee.value = 10; glue.ratio.value = 2; glue.attack.value = 0.006; glue.release.value = 0.2;
+    const glue = ctx.createDynamicsCompressor(); glue.threshold.value = -24; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = 0.008; glue.release.value = 0.25; // v3.4: gentle, catches more
     const trim = ctx.createGain(); trim.gain.value = dB(-5); // compensates the compressor's automatic makeup gain
     glue.connect(trim); trim.connect(lim);
     g.mix = ctx.createGain(); g.mix.gain.value = dB(0); g.mix.connect(glue);
     // master EQ: tidy sub rumble, and a gentle air CUT (v2.5.1: softer top end)
     const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 28; hpf.Q.value = 0.7;
-    const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 7500; air.gain.value = -1.5;
+    const air = ctx.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 6500; air.gain.value = -3; // v3.4: a little more top-end trim
     hpf.connect(air); air.connect(g.mix);
     const bus = (gain, eqs = []) => { const b = ctx.createGain(); b.gain.value = dB(gain); let last = b; for (const [type, f, q, gg] of eqs) { const e = ctx.createBiquadFilter(); e.type = type; e.frequency.value = f; e.Q.value = q; e.gain.value = gg; last.connect(e); last = e; } last.connect(hpf); return b; };
     g.sfx = bus(0); g.ui = bus(-1); g.stg = bus(0);
@@ -779,8 +786,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     src.playbackRate.value = (o.rate || 1) * Math.pow(2, rnd(-1, 1) * def.cents / 1200);
     const gv = dB(def.gain + (o.gain || 0) + rnd(-1, 1) * def.vel), gn = ctx.createGain();
     gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(gv, t + 0.003); // v2.5.1: 3 ms attack ramp, no hard onsets
-    src.connect(gn);
     let node = gn;
+    if (def.hs) { const h = ctx.createBiquadFilter(); h.type = 'highshelf'; h.frequency.value = 4500; h.gain.value = def.hs; src.connect(h); h.connect(gn); } else src.connect(gn); // v3.4: soften the harsh ones
     if (g.hasPan && (def.width || o.pan !== undefined)) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan !== undefined ? o.pan : o.x !== undefined ? (o.x - 280) / 280 * def.width : 0)); gn.connect(p); node = p; }
     node.connect(g[def.bus]);
     if (def.send !== null && def.send !== undefined) { const s = ctx.createGain(); s.gain.value = dB(def.send + (o.send || 0)); node.connect(s); s.connect(g.verb); }
@@ -853,11 +860,29 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       A.g = buildGraph(A.ctx); if (!A.decoding || (A.ready && !Object.keys(A.buffers).length)) { A.ready = false; A.decoding = decodeAll(A.ctx); }
       // iOS unlock: play a one-sample silent buffer inside the user gesture
       try { const b = A.ctx.createBuffer(1, 1, 22050), s = A.ctx.createBufferSource(); s.buffer = b; s.connect(A.ctx.destination); s.start(0); } catch (e) { }
+      watch();
     }
-    if (A.ctx.state === 'suspended' || A.ctx.state === 'interrupted') A.ctx.resume();
+    wake();
   }
-  for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) window.addEventListener(ev, () => { if (A.ctx) init(); }, { passive: true, capture: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && A.ctx) init(); });
+  // v3.4 iOS hardening (Ogbe t49u). The context is created and unlocked inside the first real gesture (touchend / pointerup / click / key),
+  // and every later gesture resumes it if iOS left it 'suspended' or 'interrupted' (a call, Siri, an alarm, another app's audio, the lock
+  // screen). A closed context (iOS can kill it in the background) is rebuilt. Coming back to the page (visibilitychange, pageshow incl.
+  // bfcache, focus) re-asserts the 'playback' session, restarts the silent <audio> keep-alive and resumes. An 'interrupted' context that
+  // refuses to resume gets the suspend() -> resume() kick WebKit needs once the interruption has ended.
+  function wake(fromGesture) {
+    const c = A.ctx; if (!c) return;
+    if (c.state === 'closed') { A.ctx = null; A.g = null; for (const k in voices) delete voices[k]; if (fromGesture) init(); return; }
+    if (c.state === 'running') return;
+    A.stats.resumes = (A.stats.resumes || 0) + 1;
+    const p = c.resume(); if (p && p.then) p.then(() => {}, () => {});
+    if (c.state === 'interrupted') setTimeout(() => { if (A.ctx === c && c.state === 'interrupted') { try { const q = c.suspend(); (q && q.then ? q : Promise.resolve()).then(() => c.resume()).catch(() => {}); } catch (e) {} } }, 250);
+  }
+  A.wake = wake;
+  const gesture = () => { A.stats.gestures = (A.stats.gestures || 0) + 1; if (!A.ctx || A.ctx.state === 'closed') { if (A.ctx) A.ctx = null; init(); } else { iosPlayback(); wake(true); } };
+  for (const ev of ['touchend', 'pointerup', 'pointerdown', 'click', 'keydown']) window.addEventListener(ev, gesture, { passive: true, capture: true });
+  const back = () => { if (document.hidden) return; iosPlayback(); wake(); };
+  document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back); window.addEventListener('focus', back);
+  const watch = () => { const c = A.ctx; if (!c || c._bpWatch) return; c._bpWatch = 1; try { c.addEventListener('statechange', () => { A.stats.lastState = c.state; if (c.state !== 'running' && !document.hidden && !A.noAuto) setTimeout(() => wake(), 50); /* A.noAuto: test hook */ }); } catch (e) {} };
   function stop(name, rel = 0.03) { // fade out every playing voice of one sound (v1.8: Neon Sputter on pause / tilt / game over)
     const st = voices[name]; if (!st || !A.ctx) return; const t = now();
     for (const v of st.list) { try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, rel); v.src.stop(t + rel * 8); } catch (e) { } }
@@ -2392,10 +2417,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const R3 = { active: false, quality: '2d', wanted: 'auto', cam: 'play', fps: 60, ready: false, scene: null, renderer: null };
 
   const QSET = {
-    high: { pr: 2.5, prStart: 1.75, prMin: 1.2, aa: true, shadows: true, shadowSize: 1024, bumpSeg: 16, ballSeg: 20, particles: 0.8, rain: 360, bloom: true, planar: true, ao: true, cubeBall: true, flashers: true, lean: false, msaa: 4, clearcoat: true },
-    med:  { pr: 2, prStart: 1.4, prMin: 1.0, aa: true, shadows: false, shadowSize: 512, bumpSeg: 14, ballSeg: 16, particles: 0.6, rain: 280, bloom: true, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false },
-    low:  { pr: 1.25, prMin: 0.9, aa: false, shadows: false, shadowSize: 256, bumpSeg: 10, ballSeg: 12, particles: 0.35, rain: 140, bloom: false, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false }
+    high: { pr: 2.5, prStart: 1.75, prMin: 1.2, aa: true, shadows: true, shadowSize: 1024, bumpSeg: 16, ballSeg: 20, particles: 0.8, rain: 360, bloom: true, planar: true, ao: true, cubeBall: true, flashers: true, lean: false, msaa: 4, clearcoat: true, post: 'full', hdr: true, dof: 0.55, grain: 1, fxaa: false, charLayers: 5, scuffs: true, pfW: 2456 },
+    med:  { pr: 2, prStart: 1.4, prMin: 1.0, aa: true, shadows: false, shadowSize: 512, bumpSeg: 14, ballSeg: 16, particles: 0.6, rain: 280, bloom: true, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false, post: false, hdr: false, dof: 0, grain: 0, fxaa: false, charLayers: 1, scuffs: false, pfW: 1440 },
+    low:  { pr: 1.25, prMin: 0.9, aa: false, shadows: false, shadowSize: 256, bumpSeg: 10, ballSeg: 12, particles: 0.35, rain: 140, bloom: false, planar: false, ao: false, cubeBall: false, flashers: true, lean: true, msaa: 0, clearcoat: false, post: false, hdr: false, dof: 0, grain: 0, fxaa: false, charLayers: 0, scuffs: false, pfW: 1440 }
   };
+  // v3.4 AAA graphics (NB-24): PBR studio env, clear-coat field, brushed chrome, 3D ramps, lit toys with depth, cinematic post
+  // (soft bloom, depth of field toward the top, ACES + grade, vignette, grain, AA). high = all of it, med = no post chain
+  // (measured: the post chain cost medium ~14% fps vs v3.3 on iPhone-13 WebKit, so medium keeps every in-scene upgrade - materials, env, ramps, AO, halos, toys - and skips the post chain), low = v3.3 path. ?aaa=0 shows the v3.3 look; ?post=0 / ?dof=0 / ?toys=0 switch single parts off.
+  const QP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
 
   // v2.5 modern 3D look. Each piece can be switched off for before/after comparisons: ?style=classic (= the v2.4 look) or
   // ?pal=0 ?mat=0 ?light=0 ?print=0 ?hud=0 ?glass=0 ?sheen=0 ?grade=0. BP.R3.setLook(key, on) changes it at runtime (the table rebuilds).
@@ -2403,11 +2432,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const classic = u.get('style') === 'classic', v25 = u.get('style') === 'v25', f = k => !classic && u.get(k) !== '0';
     // v3.0: the AKCB remake is the default; ?style=v25 shows the v2.5 modern look, ?style=classic the v2.4 neon look
     const ak = !classic && !v25 && u.get('akcb') !== '0';
-    return { akcb: ak, pal: f('pal'), mat: f('mat'), light: f('light'), print: f('print'), hud: f('hud'), glass: f('glass') && !ak, sheen: f('sheen'), grade: f('grade') }; })();
+    return { akcb: ak, aaa: ak && u.get('aaa') !== '0', post: u.get('post') !== '0', dof: u.get('dof') !== '0', toys: u.get('toys') !== '0', pal: f('pal'), mat: f('mat'), light: f('light'), print: f('print'), hud: f('hud'), glass: f('glass') && !ak, sheen: f('sheen'), grade: f('grade') }; })();
   // curated palette pulled from the AKCB art: deep ink navy, warm amber (the lenses / eye rim), olive (the camo), with bone and steel neutrals
   const PAL = { ink: 0x121a2a, ink2: 0x1d2840, amber: 0xd8a25a, olive: 0x8c9668, bone: 0xece6da, steel: 0x7c8ea3 };
   // v3.0 AKCB palette, measured from 56 official BEAST renders (akcb-study/palette.json, ART-DIRECTION.md): a light grey studio, ink-black and
   // white vinyl, earth browns, olive; brick / denim / mustard only as small accents. No neon anywhere.
+  const AAA = LOOK.aaa;
   const AK = LOOK.akcb, AKP = { studio: 0xcacbd0, mist: 0xdcdde1, putty: 0xc4bdba, stone: 0xafa8a5, bone: 0xe6e3de, ink: 0x1c1a1d, graphite: 0x423f42,
     cocoa: 0x47291f, cinnamon: 0x7d5846, camel: 0xa88e78, olive: 0x4b5840, brick: 0x99323d, denim: 0x262f5d, mustard: 0xad903f, slate: 0x8e9099 };
   const AKS = { studio: '#cacbd0', mist: '#dcdde1', putty: '#c4bdba', stone: '#afa8a5', bone: '#e6e3de', ink: '#1c1a1d', graphite: '#423f42', cocoa: '#47291f',
@@ -2807,15 +2837,20 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const src = window.BEAST_ASSETS && window.BEAST_ASSETS.camo; if (!src) return;
     figLoad = new Image(); figLoad.onload = () => { if (BP.R && BP.R.imgs) BP.R.imgs.camo = figLoad; for (const k of Object.keys(printCache)) { const [n, qq] = k.split(':'); const t = printCache[k]; t.image = paintPrintCanvas(n, qq === 'h' ? 'high' : 'med'); t.needsUpdate = true; } }; figLoad.src = src;
   }
+  // v3.4: the playfield print is painted at 2456x4093 ("4K", the long side, inside a 4096 texture limit) on desktop high and 1440x2400 on phones / med / low.
+  // A GPU that can't hold 4096 textures (or ?pf4k=0) falls back to 2048.
+  function pfWidth(q) { const W = (QSET[q] || QSET.med).pfW || 1440; let mx = 4096; try { mx = renderer.capabilities.maxTextureSize || 4096; } catch (e) {}
+    return (W > 2048 && (mx < 4096 || QP.get('pf4k') === '0')) ? 2048 : W; }
   function paintPrint(name, q) {
-    const key = name + ':' + (q === 'high' ? 'h' : 'm'); if (printCache[key]) return printCache[key];
+    const key = name + ':' + (q === 'high' ? 'h' : 'm') + (AAA ? ':' + pfWidth(q) : ''); // v3.4: the width rides as a 3rd field so needFigure's repaint still reads h/m if (printCache[key]) return printCache[key];
     if (name !== 'bonus') needFigure();
     const tex = new THREE.CanvasTexture(paintPrintCanvas(name, q)); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso(q === 'high' ? 16 : 8); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; // v3.2: sharp at grazing angles
     return (printCache[key] = tex);
   }
   function paintPrintCanvas(name, q) {
-    const imgs = (BP.R && BP.R.imgs) || {}, W = q === 'high' ? (AK ? 2048 : 1200) : (AK ? 1440 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
+    const imgs = (BP.R && BP.R.imgs) || {}, W = AAA ? pfWidth(q) : q === 'high' ? (AK ? 2048 : 1200) : (AK ? 1440 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    if (AAA) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; } // v3.4: the painted art is resampled with the best filter at 4K
     if (AK) { paintAkcbField(name, x, W, H, S, imgs); return c; }
     const INK = '#121a2a', INK2 = '#1b2640', AMBER = '#d8a25a', OLIVE = '#8c9668', BONE = '#ece6da';
     if (name === 'bonus') { // The Void: the original art as a cool ink duotone with amber highlights
@@ -2898,7 +2933,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // v3.2: AKCB print under a clear coat. A gentle gloss that picks up the studio softbox (med: tuned MeshStandard, high: a real clearcoat lobe),
     // plus the baked contact AO on med as well as high (one texture lookup)
     const aoOn = rec.ao || (AK && q !== 'low');
-    const mat = AK ? (q === 'high'
+    const mat = AAA ? aaaField(map, name, q, aoOn) : AK ? (q === 'high'
       ? new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.6, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.22, envMapIntensity: 0.32, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: name === 'bonus' ? 0.32 : 0.04, aoMap: aoOn ? makeAoMap() : null, aoMapIntensity: aoOn ? 0.34 : 0 })
       : new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.46, metalness: 0, envMapIntensity: 0.34, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: name === 'bonus' ? 0.32 : 0.04, aoMap: aoOn ? makeAoMap() : null, aoMapIntensity: aoOn ? 0.3 : 0 }))
       : q === 'high'
@@ -2910,6 +2945,28 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     mesh.name = 'playfield'; mesh.userData.print = true; mesh.userData.noPal = true; return mesh;
   }
 
+  // v3.4 glossy clear-coat playfield: the print sits under a thick, near-mirror clear coat (high: a real second specular lobe that
+  // carries the studio softbox, clearcoat roughness 0.06; med: a tuned single-lobe MeshStandard; low: the v3.3 satin print).
+  function aaaField(map, name, q, aoOn) {
+    const ao = aoOn ? makeAoMap() : null, em = name === 'bonus' ? 0.32 : 0.04;
+    if (q === 'high') return new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.62, metalness: 0, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 0.42, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em, aoMap: ao, aoMapIntensity: ao ? 0.3 : 0 });
+    if (q === 'med') return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.34, metalness: 0, envMapIntensity: 0.36, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em, aoMap: ao, aoMapIntensity: ao ? 0.3 : 0 });
+    return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.46, metalness: 0, envMapIntensity: 0.34, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em });
+  }
+  // v3.4 subtle wear: faint wipe arcs and hairline scuffs on the playfield glass (one alpha-blended quad, barely there; brighter toward the
+  // top of the table where the glass catches the studio key)
+  function makeScuffs(q) {
+    const W = q === 'high' ? 1024 : 512, H = Math.round(W * 1000 / 600);
+    const tex = canvasTex('scuff' + W, W, H, (x) => { let sd = 23; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, k = W / 600;
+      x.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { const cx = r() * W, cy = r() * H, rad = (40 + r() * 160) * k, a0 = r() * 6.28, sp = 0.4 + r() * 1.1, fy = 1 - cy / H;
+        x.strokeStyle = `rgba(255,255,255,${(0.05 + r() * 0.07) * (0.45 + fy)})`; x.lineWidth = (0.6 + r() * 0.9) * k; x.beginPath(); x.arc(cx, cy, rad, a0, a0 + sp); x.stroke(); }
+      for (let i = 0; i < 70; i++) { const px = r() * W, py = r() * H, l = (4 + r() * 22) * k, an = r() * 6.28, fy = 1 - py / H;
+        x.strokeStyle = `rgba(255,255,255,${(0.08 + r() * 0.12) * (0.4 + fy)})`; x.lineWidth = (0.4 + r() * 0.5) * k; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(an) * l, py + Math.sin(an) * l); x.stroke(); } });
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 1000), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(300, 92, 500); m.renderOrder = 12; m.name = 'glassScuffs'; m.material.userData.noPal = true; m.userData.noPal = true; return m;
+  }
   // v2.2: baked neon pools + wet streak reflections (concept look) in one additive quad over the playfield
   function makeGlowOverlay(G, name) {
     if (LOOK.light) return makeAoOverlay(G, name);
@@ -2965,15 +3022,21 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       if (def.core) blob(def.core.x, def.core.y + 4, (def.core.r || 40) * 1.6, 0.5, 1);
     }
     if (name !== 'bonus') blob(BE.x, BE.y + 4, 70, 0.28, 0.7);
+    if (AAA) { // v3.4 baked AO: soft occlusion in the four corners and a wide, soft shadow band under each ramp (darker where the ramp is low)
+      [[0, 0], [600, 0], [0, 1000], [600, 1000]].forEach(p => blob(p[0], p[1], 120, 0.5, 1));
+      if (def && def.ramps && name !== 'bonus') def.ramps.forEach(rp => { const P = (rp.sp && rp.sp.length ? rp.sp : rp.path); if (!P || P.length < 2) return;
+        x.lineCap = 'round'; x.lineJoin = 'round';
+        for (const [wd, a] of [[58, 0.05], [42, 0.06], [28, 0.08], [16, 0.08]]) { x.strokeStyle = `rgba(0,0,0,${a})`; x.lineWidth = wd * sx; x.beginPath(); P.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](q[0] * sx + 4 * sx, q[1] * sy + 6 * sy)); x.stroke(); } });
+    }
     const tex = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 1000), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 1, depthWrite: false, toneMapped: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(300, 0.38, 500); m.renderOrder = 1; m.name = 'aoOverlay'; m.userData.ao = true; m.userData.noPal = true; m.material.userData.noPal = true;
     return m;
   }
 
-  function railCylGeo(ax, ay, bx, by, r) {
+  function railCylGeo(ax, ay, bx, by, r, rs) {
     const len = Math.hypot(bx - ax, by - ay) || 0.01;
-    const g = new THREE.CylinderGeometry(r, r, len, 5, 1, false);
+    const g = new THREE.CylinderGeometry(r, r, len, rs || 5, 1, false);
     const m = new THREE.Matrix4();
     const mid = new THREE.Vector3((ax + bx) / 2, r, (ay + by) / 2);
     const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx - ax, 0, by - ay).normalize());
@@ -3189,10 +3252,46 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // the feet and tilts most of the way toward the play camera, so the steep phone view no longer foreshortens them. The physics collider
   // (r 15) is unchanged, so nothing about the ball path changes.
   const CHAR_H = 80, CHAR_TILT = 0.72;
+  // v3.4 toys with real depth. The sprite stays the real akidcalledbeast art, pixel for pixel - it is never redrawn. Depth comes from
+  // (1) a normal map derived from the sprite itself (a rounded bevel from its own silhouette + fine relief from its shading), lit by a
+  // soft studio key with a vinyl highlight, balanced so a flat area keeps its exact original colour; and (2) a thickness extrusion: the
+  // same silhouette stacked a few times behind the card in the dark vinyl edge colour (5 layers on high, 2 on med, none on low).
+  const toyNrm = new WeakMap();
+  function toyNormalTex(im) {
+    if (toyNrm.has(im)) return toyNrm.get(im);
+    let t = null;
+    try {
+      const w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data, A = new Float32Array(w * h), L = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) { A[i] = d[i * 4 + 3] / 255; L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255; }
+      const blur = (S, r) => { const T = new Float32Array(w * h), O = new Float32Array(w * h);
+        for (let y = 0; y < h; y++) { let acc = 0; for (let i = -r; i <= r; i++) acc += S[y * w + Math.min(w - 1, Math.max(0, i))];
+          for (let xx = 0; xx < w; xx++) { T[y * w + xx] = acc / (2 * r + 1); acc += S[y * w + Math.min(w - 1, xx + r + 1)] - S[y * w + Math.max(0, xx - r)]; } }
+        for (let xx = 0; xx < w; xx++) { let acc = 0; for (let i = -r; i <= r; i++) acc += T[Math.min(h - 1, Math.max(0, i)) * w + xx];
+          for (let y = 0; y < h; y++) { O[y * w + xx] = acc / (2 * r + 1); acc += T[Math.min(h - 1, y + r + 1) * w + xx] - T[Math.max(0, y - r) * w + xx]; } }
+        return O; };
+      const r = Math.max(2, Math.round(w / 34)), B = blur(blur(A, r), r), Ls = blur(L, 1), H = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) { const b = Math.min(1, B[i] * 1.6); H[i] = Math.sqrt(b * (2 - b)) * 1.0 + Ls[i] * 0.22 * A[i]; } // rounded bevel + relief
+      const out = x.createImageData(w, h), o = out.data, k = w / 26;
+      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const i = y * w + xx, hx = H[y * w + Math.min(w - 1, xx + 1)] - H[y * w + Math.max(0, xx - 1)], hy = H[Math.min(h - 1, y + 1) * w + xx] - H[Math.max(0, y - 1) * w + xx];
+        let nx = -hx * k, ny = hy * k, nz = 1; const l = Math.hypot(nx, ny, nz); o[i * 4] = (nx / l * 0.5 + 0.5) * 255; o[i * 4 + 1] = (ny / l * 0.5 + 0.5) * 255; o[i * 4 + 2] = (nz / l * 0.5 + 0.5) * 255; o[i * 4 + 3] = 255; }
+      x.putImageData(out, 0, 0); t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    } catch (e) { t = null; }
+    toyNrm.set(im, t); return t;
+  }
+  const TOY_VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
+  function toyMat(tex, nrm, edge) { // edge: the dark extrusion layer; else the lit face
+    const m = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, nrm: { value: nrm }, uEdge: { value: edge ? 1 : 0 } }, vertexShader: TOY_VS, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
+      fragmentShader: 'uniform sampler2D map; uniform sampler2D nrm; uniform float uEdge; varying vec2 vUv; void main(){ vec4 c=texture2D(map,vUv); if(uEdge>0.5){ if(c.a<0.5) discard; gl_FragColor=vec4(c.rgb*0.28+vec3(0.012),1.0); }\n' +
+        ' else { if(c.a<0.06) discard; vec3 n=normalize(texture2D(nrm,vUv).xyz*2.0-1.0); vec3 L=normalize(vec3(-0.36,0.62,0.7)); float ndl=max(dot(n,L),0.0); float f=0.82+0.255*ndl; vec3 H=normalize(L+vec3(0.0,0.0,1.0)); float sp=pow(max(dot(n,H),0.0),36.0)*0.14; gl_FragColor=vec4(c.rgb*f+vec3(sp)*c.a,c.a); }\n' +
+        '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    m.userData.noPal = true; return m;
+  }
   function makeChar(c, im) {
     const tex = texFromImg(im, maxAniso(8)); if (tex) { tex.premultiplyAlpha = false; }
     const asp = im && im.width && im.height ? im.width / im.height : 0.42, h = CHAR_H * ((c.h && c.h > 40) ? 1.08 : 1), w = h * asp;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    const layers = (AAA && LOOK.toys && tex) ? ((QSET[R3.quality] || QSET.med).charLayers || 0) : 0, nrm = layers ? toyNormalTex(im) : null;
+    const mat = (layers && nrm) ? toyMat(tex, nrm, false) : new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     mat.userData.noPal = true;
     const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
     const plane = new THREE.Mesh(geo, mat); plane.renderOrder = 4; plane.castShadow = false; plane.name = 'charSprite';
@@ -3201,6 +3300,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const ogeo = new THREE.PlaneGeometry(w * 1.12, h * 1.05); ogeo.translate(0, h * 1.05 / 2 - h * 0.025, 0);
     const outline = new THREE.Mesh(ogeo, omat); outline.position.z = -0.6; outline.renderOrder = 3;
     const bill = new THREE.Group(); bill.add(outline, plane); bill.position.y = 3.2; bill.name = 'charBill';
+    if (layers && nrm) { const em = toyMat(tex, nrm, true); for (let k = 1; k <= layers; k++) { const sl = new THREE.Mesh(geo, em); sl.position.z = -k * 0.75; sl.renderOrder = 3.5; sl.name = 'toyEdge'; bill.add(sl); } outline.position.z = -(layers + 1) * 0.75; }
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(10, 11, 3.2, 20), AK ? vinyl(AKP.ink, { roughness: 0.5 }) : new THREE.MeshLambertMaterial({ color: 0x1c1f2a }));
     ped.position.y = 1.6; if (AK) ped.material.userData.noPal = true;
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
@@ -3760,6 +3860,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const g = new THREE.Group(); g.add(m, glow); g.userData = { ins, mesh: m, glow };
     return g;
   }
+  // v3.4: lit inserts run hot (above 1.0 in the HDR scene buffer on high) so the soft bloom picks them up; med is an 8-bit buffer
+  function HOT() { const f = QSET[R3.quality] || QSET.med; return f.hdr && LOOK.post ? 1.9 : f.post && LOOK.post ? 1.25 : 1; }
+  function haloTex() { return canvasTex('halo', 128, 128, (x, w) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.35, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); }); }
   // v3.0 AKCB inserts: flat printed discs / arrows. Unlit = the colour sunk into the putty field, lit = the full accent colour. No glow.
   let AK_FIELD = null;
   function makeAkInsert(ins, col) {
@@ -3774,7 +3877,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (ins.shape === 'rect') { mat.transparent = true; mat.alphaTest = 0.5; g.add(m); return g; } // label pills: no keyline
     const rim = new THREE.Mesh(ins.shape === 'rect' ? new THREE.PlaneGeometry((ins.w || 30) + 3, (ins.h || 12) + 3) : new THREE.CircleGeometry((ins.shape === 'arrow' ? 10 : ins.shape === 'tri' ? (ins.w ? ins.w * 0.55 : 9) : (ins.r || 8)) + 1.6, ins.shape === 'arrow' || ins.shape === 'tri' ? 3 : 24), new THREE.MeshBasicMaterial({ color: AKP.ink, toneMapped: false }));
     rim.rotation.copy(m.rotation); rim.position.set(ins.x, 0.5, ins.y); rim.material.userData.noPal = true;
-    g.add(rim, m); return g;
+    g.add(rim, m);
+    if (AAA && R3.quality !== 'low') { // v3.4: a soft light halo in the field around a lit insert (the post pass blooms the hot centre)
+      const rr = (ins.shape === 'arrow' ? 10 : ins.shape === 'tri' ? (ins.w ? ins.w * 0.55 : 9) : (ins.r || 8)) * 2.8;
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(rr * 2, rr * 2), new THREE.MeshBasicMaterial({ map: haloTex(), color: col.clone().lerp(new THREE.Color(0xfff4e6), 0.5), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); // normal blend: a soft wash of light, never an additive neon glow
+      halo.rotation.x = -Math.PI / 2; halo.position.set(ins.x, 0.62, ins.y); halo.renderOrder = 2; halo.material.userData.noPal = true; halo.visible = false; g.add(halo); g.userData.halo = halo;
+    }
+    return g;
   }
   function makeInserts(grp, G, bonus) {
     if (bonus || !G || !G.inserts) return;
@@ -3798,13 +3907,67 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         const U = m.material.uniforms;
         if (agOn || nodes._ag) { if (!u.col0) u.col0 = U.uCol.value.clone(); const a = agOn ? ag * 0.75 : 0; U.uCol.value.set(u.col0.x + (gold.r - u.col0.x) * a, u.col0.y + (gold.g - u.col0.y) * a, u.col0.z + (gold.b - u.col0.z) * a); }
         const k = Math.max(u.k, agOn ? ag * 0.5 : 0); U.uOn.value = k; g.material.opacity = k * (LOOK.pal ? 0.1 : 0.3); g.visible = k > 0.01; continue; }
-      if (n.userData.ak) { if (m.userData.on !== on || agOn || m.userData.agd) { m.userData.on = on; m.material.color.copy(m.userData.base); if (!on) m.material.color.lerp(AK_FIELD || (AK_FIELD = new THREE.Color(AKP.putty)), 0.62); if (agOn) m.material.color.lerp(gold, ag * 0.5); m.userData.agd = agOn; } continue; }
+      if (n.userData.ak) { if (m.userData.on !== on || agOn || m.userData.agd) { m.userData.on = on; m.material.color.copy(m.userData.base); if (!on) m.material.color.lerp(AK_FIELD || (AK_FIELD = new THREE.Color(AKP.putty)), 0.62); if (agOn) m.material.color.lerp(gold, ag * 0.5); if (on && AAA) m.material.color.multiplyScalar(HOT()); m.userData.agd = agOn; }
+        const hl = n.userData.halo; if (hl) { const k0 = hl.userData.k || 0, k = k0 + ((on ? 1 : 0) - k0) * 0.3; hl.userData.k = k < 0.01 ? 0 : k; hl.material.opacity = hl.userData.k * 0.38; hl.visible = hl.userData.k > 0; }
+        continue; }
       if (m && m.material && m.userData.base) { if (m.userData.on !== on || agOn || m.userData.agd) { m.userData.on = on; m.material.color.copy(m.userData.base).multiplyScalar(on ? 2.6 : (m.userData.base.r + m.userData.base.g + m.userData.base.b > 2.6 ? 0.22 : 0.4)); if (agOn) m.material.color.lerp(gold, ag * 0.6); m.userData.agd = agOn; } }
       if (g && g.material) g.material.opacity = Math.max(on ? 0.95 : 0.12, agOn ? ag * 0.7 : 0) * (LOOK.pal ? 0.5 : 1);
     }
     nodes._ag = agOn;
   }
 
+  // ---- v3.4 AAA materials + 3D ramps -------------------------------------------------------------------------------------------------
+  let aaaTex = {};
+  function canvasTex(key, w, h, paint, rep) { if (aaaTex[key]) return aaaTex[key]; const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return (aaaTex[key] = t); }
+  function brushedStreaks() { // fine streaks along u (the length of a tube / rail): roughness variation for brushed metal
+    return canvasTex('brushed', 256, 64, (x, w, h) => { x.fillStyle = '#7a7a7a'; x.fillRect(0, 0, w, h); let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 900; i++) { const v = 60 + r() * 140; x.fillStyle = `rgba(${v | 0},${v | 0},${v | 0},${0.25 + r() * 0.5})`; x.fillRect(r() * w - 40, r() * h, 30 + r() * 140, 0.5 + r() * 0.8); } }, [6, 1]); }
+  function normalFromHeight(key, w, h, heightFn, rep, k) { // tangent-space normal map from a procedural height field
+    return canvasTex(key, w, h, (x) => { const H = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) H[j * w + i] = heightFn(i / w, j / h);
+      const im = x.createImageData(w, h), d = im.data;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const hx = H[j * w + (i + 1) % w] - H[j * w + (i - 1 + w) % w], hy = H[((j + 1) % h) * w + i] - H[((j - 1 + h) % h) * w + i];
+        let nx = -hx * k, ny = -hy * k, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; const o = (j * w + i) * 4;
+        d[o] = (nx * 0.5 + 0.5) * 255; d[o + 1] = (ny * 0.5 + 0.5) * 255; d[o + 2] = (nz * 0.5 + 0.5) * 255; d[o + 3] = 255; }
+      x.putImageData(im, 0, 0); }, rep); }
+  function ribNormal() { // moulded plastic ramp: soft ribs across the deck + a faint orange-peel moulding texture
+    let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, n = new Float32Array(64 * 64).map(() => r());
+    return normalFromHeight('rib', 64, 64, (u, v) => 0.5 + 0.5 * Math.sin(v * Math.PI * 2 * 4) * 0.6 + n[((v * 64) | 0) * 64 + ((u * 64) | 0)] * 0.08, [1, 10], 1.6); }
+  function chromeMat(q, col) { // brushed chrome: full metal, satin roughness with brushed streaks (high), the studio env does the rest
+    const m = new THREE.MeshStandardMaterial({ color: col || 0xd6dae0, metalness: 1, roughness: q === 'high' ? 0.26 : 0.3, envMapIntensity: 1.25 });
+    if (q !== 'low') m.roughnessMap = brushedStreaks(); m.userData.noPal = true; m.userData.envKeep = true; return m; }
+  function plasticMat(q, col, op) { // slightly translucent moulded plastic (smoked bone / ink acrylic)
+    const o = { color: col, roughness: 0.3, metalness: 0, transparent: true, opacity: op || 0.86, envMapIntensity: 0.7, side: THREE.DoubleSide, depthWrite: true };
+    const m = q === 'high' ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: 0.7, clearcoatRoughness: 0.1 })) : new THREE.MeshStandardMaterial(o);
+    if (q !== 'low') { m.normalMap = ribNormal(); m.normalScale = new THREE.Vector2(0.35, 0.35); } m.userData.noPal = true; m.userData.envKeep = true; return m; }
+  function frameAt(curve, t, up0) { const p = curve.getPoint(t), tan = curve.getTangent(t), side = new THREE.Vector3().crossVectors(up0, tan);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0); else side.normalize(); const up = new THREE.Vector3().crossVectors(tan, side).normalize(); return { p, side, up }; }
+  function sweepGeo(curve, segs, prof, closed) { // sweep a 2D profile [[s, u], ...] (side, up) along the curve; each edge gets its own strip (crisp edges)
+    const pos = [], uv = [], idx = [], up0 = new THREE.Vector3(0, 1, 0), F = [], len = curve.getLength();
+    for (let i = 0; i <= segs; i++) F.push(frameAt(curve, i / segs, up0));
+    const E = closed ? prof.length : prof.length - 1;
+    for (let e = 0; e < E; e++) { const A = prof[e], B = prof[(e + 1) % prof.length], base = pos.length / 3;
+      for (let i = 0; i <= segs; i++) { const f = F[i];
+        for (const [P, uu] of [[A, 0], [B, 1]]) { const v = f.p.clone().addScaledVector(f.side, P[0]).addScaledVector(f.up, P[1]); pos.push(v.x, v.y, v.z); uv.push(uu, (i / segs) * len / 40); } }
+      for (let i = 0; i < segs; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+  function offsetCurve(curve, n, ds, du) { const up0 = new THREE.Vector3(0, 1, 0), P = [];
+    for (let i = 0; i <= n; i++) { const f = frameAt(curve, i / n, up0); P.push(f.p.clone().addScaledVector(f.side, ds).addScaledVector(f.up, du)); } return new THREE.CatmullRomCurve3(P); }
+  function makeRampAAA(rp, q, curve) {
+    const segs = q === 'high' ? 120 : 72, grp = new THREE.Group(), chrome = chromeMat(q), W = 11, T = 1.4, Hh = rp.wire ? 0 : 7.5;
+    if (!rp.wire) { // moulded plastic U-channel: floor + two side walls with thickness, open at the top; brushed chrome rails on the wall tops
+      const prof = [[-W - T, Hh], [-W - T, -T], [W + T, -T], [W + T, Hh], [W, Hh], [W, 0], [-W, 0], [-W, Hh]];
+      const deck = new THREE.Mesh(sweepGeo(curve, segs, prof, true), plasticMat(q, AKP.bone, 0.93)); deck.castShadow = true; deck.receiveShadow = q === 'high'; deck.name = 'rampDeck'; grp.add(deck);
+      for (const sgn of [-1, 1]) { const rc = offsetCurve(curve, 60, sgn * (W + T * 0.5), Hh + 1.1); grp.add(new THREE.Mesh(new THREE.TubeGeometry(rc, segs, 1.25, q === 'high' ? 10 : 6, false), chrome)); }
+    } else { // wire ramp: two chrome floor wires + two higher guide wires, tied by flat cross straps
+      const wr = 1.05, rs = q === 'high' ? 8 : 5;
+      for (const [ds, du] of [[-6.5, 0], [6.5, 0], [-11, 7], [11, 7]]) grp.add(new THREE.Mesh(new THREE.TubeGeometry(offsetCurve(curve, 60, ds, du), segs, wr, rs, false), chrome));
+      const tie = new THREE.BoxGeometry(24, 1.2, 1.6), up0 = new THREE.Vector3(0, 1, 0), N = 14;
+      for (let i = 1; i < N; i++) { const f = frameAt(curve, i / N, up0), m = new THREE.Mesh(tie, chrome); m.position.copy(f.p).addScaledVector(f.up, -1.2);
+        m.lookAt(f.p.clone().add(curve.getTangent(i / N))); grp.add(m); }
+    }
+    grp.userData = { rp, curve }; return grp;
+  }
   function makeRamp(rp, q) {
     const raw = (rp.sp && rp.sp.length ? rp.sp : rp.path);
     const pts = raw.map(p => new THREE.Vector3(p[0], 10, p[1]));
@@ -3813,6 +3976,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       pts[i].y = 8 + lift;
     }
     const curve = new THREE.CatmullRomCurve3(pts);
+    if (AAA && q !== 'low') return makeRampAAA(rp, q, curve);
     const segs = q === 'low' ? 40 : 72;
     const col = new THREE.Color(rp.color || '#36e0ff');
     const deckMat = AK ? vinyl(rp.wire ? AKP.graphite : AKP.bone, { roughness: 0.5, side: THREE.DoubleSide }) : glossMat({
@@ -3843,7 +4007,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (AK) { // v3.3: a tall cabinet head behind the backbox and a front deck + lockdown bar, so the frame is cabinet edge to edge
       const head = new THREE.Mesh(new THREE.BoxGeometry(660, 1000, 60), vinyl(AKP.ink, { roughness: 0.62 })); head.position.set(300, 860, -128); head.name = 'cabinetHead'; head.material.userData.noPal = true; grp.add(head);
       const deck = new THREE.Mesh(new THREE.BoxGeometry(700, 16, 520), vinyl(AKP.ink, { roughness: 0.6 })); deck.position.set(300, -8.2, 1370); deck.material.userData.noPal = true; grp.add(deck);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(660, 14, 26), vinyl(AKP.graphite, { roughness: 0.45 })); bar.position.set(300, 7, 1098); bar.name = 'lockdownBar'; bar.material.userData.noPal = true; grp.add(bar);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(660, 14, 26), AAA && R3.quality !== 'low' ? chromeMat(R3.quality, 0xc9ced6) : vinyl(AKP.graphite, { roughness: 0.45 }));
+      if (AAA && R3.quality !== 'low') for (const xx of [8, 592]) { // v3.4 brushed chrome side rails along the top of both cabinet walls
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 5, 1110), chromeMat(R3.quality, 0xc9ced6)); rail.position.set(xx, 83.5, 500); rail.name = 'sideRail'; grp.add(rail); } bar.position.set(300, 7, 1098); bar.name = 'lockdownBar'; bar.material.userData.noPal = true; grp.add(bar);
     }
     const surround = new THREE.Mesh(new THREE.BoxGeometry(4200, 20, 5200), new THREE.MeshBasicMaterial({ color: AK ? 0x161417 : 0x07040c }));
     surround.position.set(300, -30, 900); surround.name = 'cabinetSurround'; surround.material.userData.noPal = true;
@@ -3948,15 +4114,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     grp.add(cabinet()); grp.userData.crown = cabCrown; // v3.3: this table's crown plate
     grp.add(makePlayfield(name, q));
     { const gl = makeGlowOverlay(G, name); grp.add(gl); grp.userData.glow = gl; }
+    if (AAA && (QSET[q] || {}).scuffs) grp.add(makeScuffs(q));
     if (!bonus) { if (!LOOK.print) grp.add(makePuddles(q)); makeInserts(grp, G, bonus); const td = makeTagDecal(q); grp.add(td); grp.userData.tag = td; }
-    const railMat = AK ? vinyl(AKP.bone, { roughness: 0.46 }) : new THREE.MeshStandardMaterial({ color: 0xf2f6ff, metalness: 0.9, roughness: 0.12, envMapIntensity: 2.6, emissive: 0x8ea4c0, emissiveIntensity: 0.18 });
+    const railMat = (AAA && q !== 'low') ? chromeMat(q) : AK ? vinyl(AKP.bone, { roughness: 0.46 }) : new THREE.MeshStandardMaterial({ color: 0xf2f6ff, metalness: 0.9, roughness: 0.12, envMapIntensity: 2.6, emissive: 0x8ea4c0, emissiveIntensity: 0.18 });
     if (AK) railMat.userData.noPal = true;
     if (world && world.segs) {
       const geos = [];
       for (const s of world.segs) {
         if (s.kind === 'plunger') continue;
         const r = Math.max(2.2, (s.r || 3) * 0.85);
-        geos.push(railCylGeo(s.ax, s.ay, s.bx, s.by, r));
+        geos.push(railCylGeo(s.ax, s.ay, s.bx, s.by, r, AAA && q === 'high' ? 10 : AAA && q === 'med' ? 7 : 5));
       }
       const merged = mergeGeos(geos);
       if (merged) { const rm = new THREE.Mesh(merged, railMat); rm.castShadow = q === 'high'; rm.receiveShadow = true; grp.add(rm); }
@@ -4438,6 +4605,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
+      if (AAA) { // v3.4: procedural HDR photo studio (no download): dim neutral cyc, a big overhead softbox (HDR 4.2), two tall side strips,
+        // a warm low bounce card and a cool rim strip behind the backbox. Brushed chrome and the clear coat read it as real studio light.
+        envScene.background = new THREE.Color(0xa9abb0); envScene.add(new THREE.HemisphereLight(0xeef0f4, 0x6a6562, 0.9));
+        const sb = (x0, y0, z0, sx, sy, sz, col, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(x0, y0, z0); envScene.add(m); };
+        sb(0, 200, 0, 300, 6, 160, 0xfff8f0, 4.2); sb(0, 196, 0, 420, 4, 240, 0xfff8f0, 0.9); // key softbox + its diffusion skirt
+        sb(-200, 90, 20, 6, 150, 70, 0xf4f6fa, 2.4); sb(200, 90, 20, 6, 150, 70, 0xf4f6fa, 2.4); // tall side strips (chrome edge lines)
+        sb(0, -60, 160, 360, 40, 6, 0xe8d6c2, 0.9); // warm bounce card toward the player
+        sb(0, 110, -200, 300, 20, 6, 0xdfe6f2, 1.6); // cool rim strip behind the backbox
+        const tex = pmrem.fromScene(envScene, 0.05).texture; scene.environment = tex; R3.envMap = tex; pmrem.dispose(); return;
+      }
       if (AK) { // v3.0: a neutral photo studio - grey cyc, one big overhead softbox, two soft side strips, nothing coloured
         envScene.background = new THREE.Color(0xb8babf); envScene.add(new THREE.HemisphereLight(0xeef0f4, 0x8a8580, 1.0));
         const sb = (x0, y0, z0, sx, sy, sz, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff8f0).multiplyScalar(k) })); m.position.set(x0, y0, z0); envScene.add(m); };
@@ -4510,6 +4687,22 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         fragmentShader: gfx('varying vec2 vUv; uniform sampler2D tDiffuse; float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; } void main(){ vec4 c=texture2D(tDiffuse,vUv); gl_FragColor=vec4(c.rgb,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }'),
         toneMapped: true
       });
+      if (AAA) { // v3.4 cinematic post chain (see renderCine)
+        const BL = 'varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 dir; void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb*0.227027; vec2 o1=dir*1.384615, o2=dir*3.230769; c+=(texture2D(tDiffuse,vUv+o1).rgb+texture2D(tDiffuse,vUv-o1).rgb)*0.316216; c+=(texture2D(tDiffuse,vUv+o2).rgb+texture2D(tDiffuse,vUv-o2).rgb)*0.070270; gl_FragColor=vec4(c,1.0); }';
+        bloom.cBlur = new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, dir: { value: new THREE.Vector2() } }, vertexShader: vs, fragmentShader: BL });
+        const FX = 'vec3 fxaa(vec2 uv){ vec3 W=vec3(0.299,0.587,0.114); vec3 nw=texture2D(tScene,uv+vec2(-1.0,-1.0)*px).rgb, ne=texture2D(tScene,uv+vec2(1.0,-1.0)*px).rgb, sw=texture2D(tScene,uv+vec2(-1.0,1.0)*px).rgb, se=texture2D(tScene,uv+vec2(1.0,1.0)*px).rgb, m=texture2D(tScene,uv).rgb;' +
+          ' float a=dot(nw,W), b=dot(ne,W), c=dot(sw,W), d=dot(se,W), e=dot(m,W), lo=min(e,min(min(a,b),min(c,d))), hi=max(e,max(max(a,b),max(c,d)));' +
+          ' vec2 dr=vec2(-((a+b)-(c+d)),((a+c)-(b+d))); float rd=max((a+b+c+d)*0.03125,0.0078125); dr=clamp(dr/(min(abs(dr.x),abs(dr.y))+rd),vec2(-8.0),vec2(8.0))*px;' +
+          ' vec3 A=0.5*(texture2D(tScene,uv-dr*0.1667).rgb+texture2D(tScene,uv+dr*0.1667).rgb); vec3 B=A*0.5+0.25*(texture2D(tScene,uv-dr*0.5).rgb+texture2D(tScene,uv+dr*0.5).rgb); float lb=dot(B,W); return (lb<lo||lb>hi)?A:B; }\n';
+        const CF = (fx) => 'varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBlur; uniform sampler2D tWide; uniform vec2 px; uniform float uDof; uniform float uBloom; uniform float uThr; uniform float uExpo;' +
+          ' float dith(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453) - 0.5; }\n' + (fx ? FX : '') +
+          'void main(){ vec3 c=' + (fx ? 'fxaa(vUv)' : 'texture2D(tScene,vUv).rgb') + '; vec3 bl=texture2D(tBlur,vUv).rgb; vec3 wd=texture2D(tWide,vUv).rgb;' +
+          ' float dk=uDof*smoothstep(0.72,1.0,vUv.y); c=mix(c,mix(bl,wd,0.35),dk);' + // depth of field: the far (top) end of the table goes gently soft
+          ' vec3 g=bl*0.55+wd*0.45; c+=max(g-vec3(uThr),vec3(0.0))*uBloom; c*=uExpo; gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n gl_FragColor.rgb += dith(gl_FragCoord.xy) / 255.0; }';
+        const cu = () => ({ tScene: { value: null }, tBlur: { value: null }, tWide: { value: null }, px: { value: new THREE.Vector2(1, 1) }, uDof: { value: 0.7 }, uBloom: { value: 0.5 }, uThr: { value: 0.9 }, uExpo: { value: 1 }, uGrade: bloom.grade, uGTime: bloom.gTime });
+        bloom.cFull = new THREE.ShaderMaterial({ uniforms: cu(), vertexShader: vs, fragmentShader: gfx(CF(false), false), toneMapped: true }); // high: MSAA scene, grain
+        bloom.cLite = new THREE.ShaderMaterial({ uniforms: cu(), vertexShader: vs, fragmentShader: gfx(CF(true), true), toneMapped: true }); // med: FXAA, vignette, no grain
+      }
       bloom.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       bloom.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bloom.copy);
       bloom.scene = new THREE.Scene(); bloom.scene.add(bloom.quad);
@@ -4548,6 +4741,35 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     bloom.quad.material = bloom.copy; bloom.copy.uniforms.tDiffuse.value = tex;
     renderer.render(bloom.scene, bloom.cam);
   }
+  // v3.4 cinematic post: scene (high: 4x MSAA, half-float HDR) -> downsampled separable blur (half res on high, quarter on med) ->
+  // a second, wider blur level -> one final pass: depth of field toward the top of the table, soft bloom from the hot highlights only,
+  // ACES filmic tone map + the AKCB grade, vignette, fine grain (high), FXAA (med), dither. 4-6 cheap passes after the scene.
+  let cine = null;
+  function cineRT(w, h, hdr) { const o = Object.assign({}, bloom.pars); if (hdr) o.type = THREE.HalfFloatType; return new THREE.WebGLRenderTarget(w, h, o); }
+  function hdrOk() { try { return renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')); } catch (e) { return false; } }
+  function ensureCine(w, h, flags) {
+    const samples = (flags.msaa && renderer.capabilities && renderer.capabilities.isWebGL2) ? flags.msaa : 0, hdr = !!flags.hdr && hdrOk(), sh = flags.lean ? 2 : 1;
+    if (cine && cine.w === w && cine.h === h && cine.samples === samples && cine.hdr === hdr && cine.sh === sh) return cine;
+    if (cine) ['src', 'a', 'b', 'c', 'd'].forEach(k => cine[k] && cine[k].dispose());
+    const src = cineRT(w, h, hdr); src.samples = samples;
+    const w1 = Math.max(32, w >> sh), h1 = Math.max(32, h >> sh), w2 = Math.max(16, w1 >> 1), h2 = Math.max(16, h1 >> 1);
+    cine = { w, h, samples, hdr, sh, src, a: cineRT(w1, h1, hdr), b: cineRT(w1, h1, hdr), c: cineRT(w2, h2, hdr), d: cineRT(w2, h2, hdr) };
+    return cine;
+  }
+  function blurPass(from, to, dx, dy) { const m = bloom.cBlur; bloom.quad.material = m; m.uniforms.tDiffuse.value = from.texture; m.uniforms.dir.value.set(dx / from.width, dy / from.height); renderer.setRenderTarget(to); renderer.render(bloom.scene, bloom.cam); }
+  function renderCine(tw, th, flags) {
+    const C = ensureCine(tw, th, flags);
+    renderer.setScissorTest(false); renderer.setRenderTarget(C.src); renderer.clear(); renderer.render(scene, camera);
+    // level 1: from the full-res scene; the horizontal tap step is widened by the downsample ratio so no source pixel is skipped
+    const k = 1 << C.sh; blurPass(C.src, C.a, k * 0.5, 0); blurPass(C.a, C.b, 0, 1);
+    blurPass(C.b, C.c, 1.5, 0); blurPass(C.c, C.d, 0, 1.5); // level 2: wide, soft
+    const m = flags.lean ? bloom.cLite : bloom.cFull, U = m.uniforms;
+    U.tScene.value = C.src.texture; U.tBlur.value = C.b.texture; U.tWide.value = C.d.texture; U.px.value.set(1 / tw, 1 / th);
+    U.uDof.value = LOOK.dof ? (flags.dof || 0) : 0; U.uBloom.value = C.hdr ? 0.9 : 1.1; U.uThr.value = C.hdr ? 1.0 : 0.82; // energy above the threshold only: lit inserts and highlights, never the light field U.uExpo.value = 1;
+    bloom.quad.material = m; screenPass(); renderer.render(bloom.scene, bloom.cam);
+  }
+  R3._printCanvas = (name, q) => paintPrintCanvas(name, q); // debug / tests: the painted playfield print
+  R3.cineInfo = () => cine ? { w: cine.w, h: cine.h, samples: cine.samples, hdr: cine.hdr, sh: cine.sh } : null;
   function renderScene(G, rec) {
     const pr = renderer.getPixelRatio();
     const tw = Math.max(64, Math.floor(rec.w * pr)), th = Math.max(64, Math.floor(rec.h * pr));
@@ -4555,6 +4777,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // v2.2: no bloom (low) -> draw straight to the canvas; three applies ACES + sRGB itself on the default framebuffer
     if (bloom) { bloom.gTime.value = (performance.now() / 1000) % 1000; bloom.grade.value = LOOK.grade ? 1 : 0; const am = LOOK.pal ? 0.6 : 0.85; bloom.mix.uniforms.amount.value = am; bloom.mixV.uniforms.amount.value = am; }
     lowVignette(!(bloom && flags.bloom) && LOOK.grade && R3.active);
+    if (AAA && bloom && bloom.cFull && flags.post && LOOK.post) { try { renderCine(tw, th, flags); return; } catch (e) { console.warn('[R3] post', e); try { screenPass(); } catch (e2) {} renderer.render(scene, camera); return; } }
     if (!bloom || !flags.bloom || (AK && !flags.msaa)) { screenPass(); renderer.render(scene, camera); return; } // v3.0 AKCB: no glow, so med skips the post chain
     try {
       ensureBloomRT(tw, th);
@@ -4761,7 +4984,17 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
       const texs = new Set();
       scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v); } });
+      // v3.4: with the post chain on, the scene always draws into a linear render target, so compile those program variants
+      const fl0 = QSET[R3.quality] || QSET.med, v0 = R3.view, pr0 = renderer.getPixelRatio();
+      const tgt = (AAA && bloom && bloom.cFull && fl0.post && LOOK.post && v0) ? ensureCine(Math.max(64, Math.floor(v0.w * pr0)), Math.max(64, Math.floor(v0.h * pr0)), fl0).src : null;
+      renderer.setRenderTarget(tgt);
       try { renderer.compile(scene, camera); } catch (e) {}
+      try { // v3.4: three.js draws a transparent double-sided material as a back-face pass then a front-face pass - two programs; compile the back-face one now
+        const bs = []; scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.transparent && m.side === THREE.DoubleSide && bs.indexOf(m) < 0) bs.push(m); });
+        bs.forEach(m => { m.side = THREE.BackSide; }); renderer.compile(scene, camera);
+        const fc2 = scene.fog ? scene.fog.color.getHex() : 0; setLights(R3.quality, true, false, false); renderer.compile(scene, camera); setLights(R3.quality, false, false, false); if (scene.fog) scene.fog.color.setHex(fc2);
+        bs.forEach(m => { m.side = THREE.DoubleSide; });
+      } catch (e) {}
       try { // again in The Void's lighting + fog (and storm/rain), so those variants are ready too; the next frame restores the table's own
         const fc = scene.fog ? scene.fog.color.getHex() : 0; setLights(R3.quality, true, false, false); renderer.compile(scene, camera);
         setLights(R3.quality, false, true, true); renderer.compile(scene, camera); setLights(R3.quality, false, false, false); if (scene.fog) scene.fog.color.setHex(fc);
@@ -4769,8 +5002,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       if (renderer.initTexture) texs.forEach(tx => { try { renderer.initTexture(tx); } catch (e) {} });
       try { // one real draw into a single corner pixel (screen-target programs, shadow pass, geometry buffers) - nothing visible flashes
         const vp = new THREE.Vector4(), sc = new THREE.Vector4(), st = renderer.getScissorTest(); renderer.getViewport(vp); renderer.getScissor(sc);
-        renderer.setRenderTarget(null); renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
-        const lines = []; scene.traverse(o => { if (o.isLine) { lines.push([o, o.frustumCulled]); o.frustumCulled = false; } }); // the flipper trail lines start empty
+        renderer.setRenderTarget(tgt); renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true);
+        // v3.4: every object is drawn once in this 1-pixel pass (not only the ones in the camera's view), so the extra programs three.js makes
+        // for transparent double-sided materials (a back-face pass, then a front-face pass) exist for all of them before play; the flipper trail lines start empty
+        const lines = []; scene.traverse(o => { if (o.isLine || o.isMesh || o.isPoints || o.isSprite) { lines.push([o, o.frustumCulled]); o.frustumCulled = false; } });
         renderer.render(scene, camera);
         setLights(R3.quality, true, false, false); renderer.render(scene, camera); setLights(R3.quality, false, false, false); // The Void's variant too
         lines.forEach(([o, f]) => { o.frustumCulled = f; });
@@ -4778,6 +5013,10 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       } catch (e) {}
       hidden.forEach(o => { o.visible = false; });
       for (const k of Object.keys(tableGrp)) if (tableGrp[k]) tableGrp[k].visible = (k === G.tableName);
+      try { // v3.4: the post chain's programs too (blur into a target, final pass to the screen), at the real size
+        const fl = QSET[R3.quality] || QSET.med, v = R3.view;
+        if (AAA && bloom && bloom.cFull && fl.post && LOOK.post && v) { const pr = renderer.getPixelRatio(); renderCine(Math.max(64, Math.floor(v.w * pr)), Math.max(64, Math.floor(v.h * pr)), fl); }
+      } catch (e) {}
     } catch (e) { console.warn('[R3 warm]', e); }
     R3.warmed = R3.quality; R3.warm = { ms: Math.round(performance.now() - t0), before, programs: (renderer.info.programs || []).length, textures: renderer.info.memory.textures };
     return true;
