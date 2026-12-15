@@ -1,5 +1,16 @@
 # Beast PinBall changelog
 
+## v3.5 — 2026-12-15 (a professional table, quieter sound, a lit-up Void)
+
+### Release notes
+- **The table is rebuilt like a real pinball machine (Ogbe, pt51u).** The 3D table now has standing steel guide walls and a tall outer wall with a bone trim, chrome posts with black rubber rings and star caps, real slingshots (a rubber band around three posts, under a printed plastic that shows the real BEAST toy art), pop bumpers with a skirt, a chrome ring and a printed cap that lights up when hit, printed drop-target faces, bone lane guides, a printed ramp decal, and a printed apron with the rules card and the credits (game by Ogbe, art made by akidcalledbeast).
+- **A playfield that looks printed for a real game.** Dark shot lanes for the ramps, orbits and skill shot, a bumper dial, the eye set inside a lamp band, toy pads, inlane and outlane guide lines, rulers along the walls, orbit path dots, shot labels, the BEAST wordmark and the real camo BEAST art as a quiet print layer. Same calm AKCB palette, no neon.
+- **Lots of lights.** A lit insert layout: chevrons that chase toward lit ramps and orbits, a ring of lamps around the pop bumpers that flashes toward the bumper you hit, a ring around the eye that fills up as you get closer to The Void, lamps for the drop targets, scoop, lanes and skill shot, plus about 70 GI bulbs along the walls and the arch. All lamps are one instanced draw.
+- **The Void (bonus table) is a light show.** Two lamp rings chasing in opposite directions, spokes pulsing out of the core, a sparkle ring on every live golden eye, lamp columns and diagonal arrays running up, chevrons up the middle, a 19-lamp countdown of the seconds left, and a burst of light every time you collect an eye. Tasteful warm gold and bone, no neon.
+- **Quieter sound (Ogbe, pt51u).** The master is 7 dB lower than v3.4, and the loudest cues are cut most (jackpot, The Void, tilt about 9 to 10 dB lower in total). Same sounds, same iPhone sound unlock.
+- **Old School gets the same upgrade as far as 2D goes.** The same lamp layouts and light shows (the Void included), GI bulbs and warm light pools, rubber bands on the slings, and the credits on the apron.
+- **Speed.** Phones (medium) use a lighter material on the new hardware and skip the floor light on the main table, so they hold the v3.4 frame rate. `?pro=0` shows the v3.4 table.
+
 ## v3.4 — 2026-12-14 (AAA graphics: real materials, real light, a cinematic finish)
 
 ### Release notes
