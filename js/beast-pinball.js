@@ -395,6 +395,81 @@ window.BEAST_ASSETS = {
     return { world: w, def: d };
   }
 
+
+  // ---- v3.5 lamp layouts (NB-25): the lit insert layout + light shows of both tables, shared by the 3D table (one instanced lamp field)
+  // and Old School (lit lamp sprites). Each lamp: { x, y, h, s (size), rot, sh (0 round, 1 arrow, 2 chevron, 3 triangle, 4 small lamp,
+  // -1 = floor light only), col, halo (floor light size), fn(G, t, X) -> 0..1 }. Colours are soft lamp tints of the AKCB palette (no neon).
+  const TAU = Math.PI * 2, BE = { x: 280, y: 651 };
+  const LC = { warm: 0xffe4bd, bone: 0xf3e9d6, mustard: 0xe6c272, camel: 0xdcb894, brick: 0xd98a76, denim: 0x9fb0e0, olive: 0xbccb94, gold: 0xf4d07e };
+  const wave = (t, i, n, sp) => { const p = ((t * sp - i) % n + n) % n; return p < 1 ? 1 - p * 0.5 : 0; }; // chase: one lamp of n lit, travelling forward
+  const glint = (t, ph, per) => { const p = ((t - ph) % per + per) % per; return p < 0.35 ? Math.sin(p / 0.35 * Math.PI) : 0; };
+  // the lamp layout of the main table (all lamps on the floor; positions clear of every shot, post and toy)
+  function lampsMain(G, def) {
+    const L = [], add = o => { L.push(Object.assign({ h: 0.75, rot: 0, sh: 0 }, o)); return o; };
+    const lit = (on, X, i, n) => on ? 1 : X.attract ? wave(X.t, i, n, 7) : 0;
+    // ramp + orbit chevrons (point up at the shot), they chase when the shot is lit, an idle glint runs up them now and then
+    [['L', 150, LC.denim], ['R', 410, LC.brick]].forEach(([side, x, col], si) => [616, 594, 572].forEach((y, i) => add({ x, y, s: 19, sh: 2, col, halo: 34,
+      fn: (G, t, X) => (G.rampLit && G.rampLit(side)) ? wave(t, i, 3, 9) : X.attract ? wave(t, i + si, 3, 6) : glint(t - i * 0.09, si * 1.7, 4.2) * 0.55 })));
+    [[46, LC.mustard, () => G.mission && G.mission.key === 'spin'], [515, LC.mustard, () => false]].forEach(([x, col, on], si) => [446, 422, 398].forEach((y, i) => add({ x, y, s: 17, sh: 2, col, halo: 30,
+      fn: (G, t, X) => on() ? wave(t, i, 3, 9) : X.attract ? wave(t, i + si, 3, 5) : glint(t - i * 0.09, 0.8 + si * 2.1, 5.1) * 0.5 })));
+    // top lanes: a small lamp under each E-Y-E lane
+    [220, 280, 340].forEach((x, i) => add({ x, y: 150, s: 9, sh: 4, col: LC.gold, halo: 22, fn: (G, t, X) => lit(G.lanesLit && G.lanesLit[i], X, i, 3) }));
+    // pop-bumper ring: flashes toward the bumper that was hit, a slow sparkle walks around it
+    const bc = { x: 280, y: 268 }, NB = 22, bumps = def.bumpers || [];
+    for (let i = 0; i < NB; i++) { const a = i / NB * TAU, x = bc.x + Math.cos(a) * 110, y = bc.y + Math.sin(a) * 110;
+      add({ x, y, s: 8, sh: 4, col: LC.warm, halo: 20, fn: (G, t, X) => { let k = 0; for (const b of bumps) { const f = b.flash || 0; if (f > 0.01) { const d = Math.hypot(b.x - x, b.y - y); k = Math.max(k, f * Math.max(0, 1 - d / 120) * 1.6); } }
+        return Math.max(k, X.attract ? wave(t, i, 4, 10) * 0.9 : wave(t, i, 11, 4) * 0.45); } }); }
+    // drop-target lamps (lit = that target is down) + the scoop lamps
+    (def.drops || []).forEach((dp, i) => add({ x: (dp.ax + dp.bx) / 2, y: 572, s: 11, sh: 0, col: LC.bone, halo: 24, fn: (G, t, X) => lit(dp.down, X, i, 3) }));
+    [252, 308].forEach((x, i) => add({ x, y: 478, s: 8, sh: 4, col: LC.mustard, halo: 20, fn: (G, t, X) => (G.multiballLit || G.missionLit) ? (Math.floor(t * 4) % 2 ? 1 : 0.2) : X.attract ? wave(t, i, 2, 3) : 0.12 }));
+    // the eye ring: a progress meter to The Void (lights up as the score climbs toward it, blinks when it is close)
+    const NE = 24;
+    const span0 = -Math.PI / 2 + 0.75, span = TAU - 1.5; // from the top right, clockwise all the way round to the top left, leaving the top (MISSION / drops) clear
+    for (let i = 0; i < NE; i++) { const a = span0 + i / (NE - 1) * span, x = BE.x + Math.cos(a) * 146, y = BE.y + Math.sin(a) * 146;
+      add({ x, y, s: 8.5, sh: 4, col: LC.gold, halo: 21, fn: (G, t, X) => { if (X.attract) return wave(t, i, 6, 9); const p = G.nextBonusAt ? Math.min(1, G.score / G.nextBonusAt) : 0, on = i < p * NE;
+        return on ? (p >= 0.8 ? (Math.floor(t * 5) % 2 ? 1 : 0.35) : 0.9) : 0.04; } }); }
+    // outlanes, shooter lane (skill shot chase while the ball waits)
+    add({ x: 39, y: 700, s: 9, sh: 4, col: LC.olive, halo: 22, fn: (G, t, X) => G.kickbackLit ? 1 : X.attract ? wave(t, 0, 2, 2) : 0 });
+    add({ x: 521, y: 700, s: 9, sh: 4, col: LC.olive, halo: 22, fn: (G, t, X) => X.attract ? wave(t, 1, 2, 2) : glint(t, 2.6, 6) * 0.5 });
+    [880, 852, 824, 796].forEach((y, i) => add({ x: 560, y, s: 15, sh: 2, col: LC.bone, halo: 26, fn: (G, t, X) => (G.skillActive || X.attract) ? wave(t, i, 4, 8) : 0 }));
+    // light pools: under each pop bumper (flash), the slings (kick), the toys (lit), and the GI wash along both walls
+    bumps.forEach(b => add({ x: b.x, y: b.y + 6, sh: -1, s: 0, col: LC.warm, halo: 120, fn: () => 0.28 + Math.min(1, (b.flash || 0) * 1.3 + (b.beatFlash || 0) * 0.6) * 0.72 }));
+    (def.slings || []).forEach(sl => { const [A, B, C] = sl.pts; add({ x: (A[0] + B[0] + C[0]) / 3 + (sl.side === 'L' ? 18 : -18), y: (A[1] + B[1] + C[1]) / 3 - 6, sh: -1, s: 0, col: LC.warm, halo: 120, fn: (G) => (0.3 + Math.min(1, ((sl.seg && sl.seg.flash) || 0) * 1.5) * 0.7) * (G.tilted ? 0.2 : 1) }); });
+    (def.chars || []).forEach((c, i) => add({ x: c.x, y: c.y + 8, sh: -1, s: 0, col: LC.bone, halo: 76, fn: (G, t, X) => (G.charsLit && G.charsLit[i]) ? 0.7 : X.attract ? wave(t, i, 4, 2) * 0.6 : 0.16 }));
+    for (let y = 300; y <= 860; y += 80) { add({ x: 34, y, sh: -1, s: 0, col: LC.warm, halo: 74, fn: (G, t, X) => 0.34 * X.gi }); add({ x: 526, y: y + 40, sh: -1, s: 0, col: LC.warm, halo: 74, fn: (G, t, X) => 0.34 * X.gi }); }
+    add({ x: BE.x, y: BE.y, sh: -1, s: 0, col: LC.gold, halo: 300, fn: (G, t, X) => { const p = G.nextBonusAt ? Math.min(1, G.score / G.nextBonusAt) : 0; return 0.1 + p * 0.25 + (p >= 0.8 ? 0.15 * (0.5 + 0.5 * Math.sin(t * 8)) : 0); } });
+    return L;
+  }
+  // the Void (bonus table) light show: rings that chase in opposite directions, spokes pulsing out of the core, a sparkle ring on every live
+  // golden eye, side lamp columns running up, chevrons up the middle, a 19-lamp countdown, and a burst on every eye collected
+  function lampsVoid(G, def) {
+    const L = [], add = o => { L.push(Object.assign({ h: 0.75, rot: 0, sh: 0 }, o)); return o; }, cx = 280, cy = 330;
+    const burst = X => X.burst || 0;
+    for (let i = 0, N = 32; i < N; i++) { const a = i / N * TAU, x = cx + Math.cos(a) * 158, y = cy + Math.sin(a) * 152;
+      add({ x, y, s: 8, sh: 4, col: i % 4 === 0 ? LC.bone : LC.gold, halo: 22, fn: (G, t, X) => Math.max(burst(X), 0.12 + 0.88 * Math.max(wave(t, i, 8, 14), wave(t, i + 4, 8, 14) * 0.6)) }); }
+    for (let i = 0, N = 20; i < N; i++) { const a = i / N * TAU, x = cx + Math.cos(a) * 72, y = cy + Math.sin(a) * 70;
+      add({ x, y, s: 7, sh: 4, col: LC.camel, halo: 18, fn: (G, t, X) => Math.max(burst(X), 0.15 + 0.85 * wave(-t, i, 5, 9)) }); }
+    [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 7 / 6, Math.PI * 11 / 6].forEach((a, si) => [86, 100, 114, 128].forEach((r, i) => add({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.95, s: 12, sh: 2, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), col: LC.mustard, halo: 22,
+      fn: (G, t, X) => Math.max(burst(X), wave(t, i, 4, 7) * 0.95 + 0.06) })));
+    (def.eyes || []).forEach(e => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; add({ x: e.x + Math.cos(a) * 21, y: e.y + Math.sin(a) * 21, s: 5.5, sh: 4, col: e.super ? LC.bone : LC.gold, halo: 13,
+      fn: (G, t) => e.alive ? 0.35 + 0.65 * wave(t + e.i * 0.13, i, 6, e.super ? 14 : 8) : 0.03 }); }
+      add({ x: e.x, y: e.y, sh: -1, s: 0, col: LC.gold, halo: 70, fn: () => e.alive ? 0.4 : 0 }); });
+    [40, 520].forEach((x, si) => { for (let i = 0; i < 11; i++) add({ x, y: 640 - i * 24, s: 7, sh: 4, col: LC.warm, halo: 18, fn: (G, t, X) => Math.max(burst(X) * 0.7, 0.1 + 0.9 * wave(t, i, 11, 16)) }); });
+    [660, 635, 610, 585, 560].forEach((y, i) => add({ x: 280, y, s: 18, sh: 2, col: LC.gold, halo: 30, fn: (G, t) => 0.1 + 0.9 * wave(t, i, 5, 8) }));
+    [77, 483].forEach((x, si) => [740, 715].forEach((y, i) => add({ x, y, s: 14, sh: 2, col: LC.camel, halo: 24, fn: (G, t) => 0.1 + 0.9 * wave(t, i + si, 2, 5) })));
+    for (const m of [1, -1]) for (let i = 0; i < 7; i++) { const t0 = i / 6, X0 = 122, Y0 = 700, X1 = 176, Y1 = 560, xx = X0 + (X1 - X0) * t0; // two lamp arrays sweeping up toward the centre
+      add({ x: m === 1 ? xx : 560 - xx, y: Y0 + (Y1 - Y0) * t0, s: 7, sh: 4, col: i % 2 ? LC.camel : LC.gold, halo: 18, fn: (G, t, X) => Math.max(burst(X) * 0.8, 0.08 + 0.92 * wave(t, i, 7, 11)) }); }
+    for (let i = 0; i < 19; i++) add({ x: 190 + i * 10, y: 776, s: 7, sh: 4, col: i < 5 ? LC.brick : LC.bone, halo: 0, fn: (G, t) => { const left = Math.ceil(G.bonusLeft || 0); if (G.tableName !== 'bonus') return 0.3; return i < left ? (left <= 5 ? (Math.floor(t * 4) % 2 ? 1 : 0.25) : 0.95) : 0.04; } });
+    add({ x: cx, y: cy, sh: -1, s: 0, col: LC.gold, halo: 330, fn: (G, t, X) => 0.32 + 0.16 * Math.sin(t * 3) + burst(X) * 0.4 });
+    (def.bumpers || []).forEach(b => add({ x: b.x, y: b.y + 5, sh: -1, s: 0, col: LC.warm, halo: 100, fn: () => 0.3 + Math.min(1, (b.flash || 0) * 1.4) * 0.7 }));
+    (def.slings || []).forEach(sl => { const [A, B, C] = sl.pts; add({ x: (A[0] + B[0] + C[0]) / 3 + (sl.side === 'L' ? 18 : -18), y: (A[1] + B[1] + C[1]) / 3 - 6, sh: -1, s: 0, col: LC.gold, halo: 110, fn: () => 0.35 + Math.min(1, ((sl.seg && sl.seg.flash) || 0) * 1.5) * 0.65 }); });
+    L.voidShow = true; // the Void keeps its floor light on medium too (no ramps / toys there, plenty of headroom)
+    L.prep = (G, t, X) => { const alive = (def.eyes || []).reduce((n, e) => n + (e.alive ? 1 : 0), 0); if (X.alive !== undefined && alive < X.alive) X.burstAt = t; X.alive = alive; X.burst = X.burstAt !== undefined ? Math.max(0, 1 - (t - X.burstAt) / 0.5) : 0; };
+    return L;
+  }
+
+  BP.LAMPS = { LC, wave, glint, main: lampsMain, bonus: lampsVoid };
+
   Object.assign(BP, { buildMain, buildBonus, ARC, arcPts, arcY });
 })();
 
@@ -700,11 +775,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // v3.4 (Ogbe t49u, "don't make sounds very overwhelming"): the master is 38% lower (-1 dB -> -5.2 dB), the bus compressor is gentler but
   // catches more, the top end is trimmed a little more, and the loud moments (The Void, jackpot, drain, tilt, bumper bursts) are tamed:
   // a few dB down, a soft high shelf on each voice, and fewer identical copies allowed to overlap. Same sounds, same character.
-  const TAME = { teleport: [-3, -3], welcome: [-3, -3], jackpot: [-3.5, -3], drain: [-3, -2.5], tilt: [-3.5, -3], tiltwarn: [-2.5, -2.5], bumper: [-2, -2.5], multiball: [-2, -2], wizard: [-2, -2], sputter: [-2, -2] };
+  // v3.5 (NB-25, Ogbe pt51u "sounds need to be quieter"): the loudest cues are cut the most on top of the lower master below:
+  // jackpot / Void (teleport, welcome) / tilt a further -4 dB and a darker top, drain / multiball / wizard a further -2 dB.
+  const TAME = { teleport: [-7, -4.5], welcome: [-7, -4.5], jackpot: [-7.5, -4.5], drain: [-5, -3], tilt: [-7.5, -4.5], tiltwarn: [-5, -3.5], bumper: [-3, -3], multiball: [-4, -3], wizard: [-4, -3], sputter: [-3.5, -2.5] };
   for (const k in TAME) if (DEF[k]) { DEF[k].gain += TAME[k][0]; DEF[k].hs = TAME[k][1]; }
   DEF.bumper.max = 3; DEF.bumper.gap = 0.05; DEF.jackpot.max = 1; DEF.jackpot.gap = 0.25; // bursts: fewer identical overlaps
   for (const k in DEF) if (k !== 'coqui' && DEF[k].max > 3) DEF[k].max = 3; // at most 3 copies of any one sound at once (the frog chorus is one 6-chirp phrase)
-  const MASTER = dB(-5.2); // v3.4: was dB(-1) in v2.5.1-v3.3 (0.62x amplitude)
+  const MASTER = dB(-12.2); // v3.5: 7 dB under v3.4 (dB(-5.2)); v2.5.1-v3.3 used dB(-1)
 
   // ---------- decoding ----------
   function b64(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -1528,6 +1605,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowOffsetY = 1.5 * sc; ctx.fillText(bonus ? 'COLLECT GOLDEN EYES' : 'BEAST PINBALL', 30, 928);
     ctx.font = 'bold 9px Arial, sans-serif'; ctx.fillStyle = 'rgba(240,244,255,0.82)';
     if (!bonus) { ctx.fillText('HIT ALL 4 TOYS = MULTIBALL', 30, 943); ctx.fillText('DROPS LIGHT MISSIONS', 30, 956); ctx.textAlign = 'right'; ctx.fillText('EYE LANES = BONUS X', 530, 943); ctx.fillText('SCORE = TELEPORT', 530, 956); }
+    if (PRO2) { // v3.5: the apron card carries the credits (game by Ogbe, art made by akidcalledbeast)
+      ctx.font = '600 7.5px Arial, sans-serif'; ctx.fillStyle = 'rgba(240,244,255,0.62)'; ctx.textAlign = 'left'; ctx.fillText('GAME BY OGBE', 30, bonus ? 946 : 972);
+      ctx.textAlign = 'right'; ctx.fillText('ART MADE BY AKIDCALLEDBEAST', 530, bonus ? 946 : 972); }
     ctx.restore();
     if (!bonus) crown(ctx, 150, 921, 13, NEON.lime, 0.9);
     // flasher domes (static base, lit by the reactive flashers)
@@ -1660,6 +1740,50 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     for (const rp of def.ramps) for (let d = 0; d < rp.sp.total; d += 34) { const p = samplePath(rp.sp, d); reflect(ctx, p[0] + 4, p[1] + 20, 16, 22, rp.color, 0.05); }
     def.chars.forEach((c, i) => reflect(ctx, c.x, charPadY(c) + 20, 26, 20, CHAR_NEON[i], 0.28));
   }
+  // ---- v3.5 PRO lamps on Old School (NB-25): the same lamp layouts and light shows as the 3D table (BP.LAMPS, tables.js). The unlit
+  // lamp sockets, GI bulbs and their warm pools are painted once into the background; each frame only the lit lamps are blitted (cached
+  // sprites) with a soft additive floor light. ?pro=0 = the v3.4 Old School table.
+  const PRO2 = (() => { try { return new URLSearchParams(location.search).get('pro') !== '0'; } catch (e) { return true; } })();
+  const hex6 = n => '#' + (n >>> 0).toString(16).padStart(6, '0');
+  function lampPath(x, sh, s) { const h = s / 2; x.beginPath();
+    if (sh === 1) { x.moveTo(0, -0.82 * h); x.lineTo(0.66 * h, -0.02 * h); x.lineTo(0.24 * h, -0.02 * h); x.lineTo(0.24 * h, 0.82 * h); x.lineTo(-0.24 * h, 0.82 * h); x.lineTo(-0.24 * h, -0.02 * h); x.lineTo(-0.66 * h, -0.02 * h); x.closePath(); }
+    else if (sh === 2) { x.moveTo(0, -0.8 * h); x.lineTo(0.8 * h, 0.2 * h); x.lineTo(0.4 * h, 0.2 * h); x.lineTo(0, -0.3 * h); x.lineTo(-0.4 * h, 0.2 * h); x.lineTo(-0.8 * h, 0.2 * h); x.closePath(); }
+    else if (sh === 3) { x.moveTo(0, -0.78 * h); x.lineTo(0.75 * h, 0.62 * h); x.lineTo(-0.75 * h, 0.62 * h); x.closePath(); }
+    else x.arc(0, 0, (sh === 4 ? 0.6 : 0.7) * h, 0, TAU); }
+  function lampSprite(l, lit) { const col = hex6(l.col), s = l.s * 1.3, pad = s * 0.25; // Old School lamps read 30% larger (busier art)
+    return sprite(`lamp:${lit ? 1 : 0}:${l.sh}:${col}:${s}`, s + pad * 2, s + pad * 2, s / 2 + pad, s / 2 + pad, x => {
+      x.lineJoin = 'round'; lampPath(x, l.sh, s); x.strokeStyle = 'rgba(255,255,255,0.32)'; x.lineWidth = s * 0.26; x.stroke(); x.strokeStyle = '#141318'; x.lineWidth = s * 0.15; x.stroke();
+      if (lit) { const g = x.createRadialGradient(-s * 0.08, -s * 0.1, 0, 0, 0, s * 0.5); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, col); g.addColorStop(1, rgba(col, 0.85)); x.fillStyle = g; }
+      else { x.fillStyle = shade(col, 0.38); }
+      lampPath(x, l.sh, s); x.fill();
+      x.fillStyle = 'rgba(255,255,255,' + (lit ? 0.35 : 0.1) + ')'; x.beginPath(); x.ellipse(-s * 0.12, -s * 0.14, s * 0.12, s * 0.07, -0.5, 0, TAU); x.fill(); }); }
+  function lampSet(G, which) { const def = G.tables[which].def; let st = R.lamp2d && R.lamp2d[which];
+    if (!st || st.def !== def) { const L = which === 'bonus' ? BP.LAMPS.bonus(G, def) : BP.LAMPS.main(G, def); st = (R.lamp2d = R.lamp2d || {})[which] = { def, L, K: new Float32Array(L.length), X: {} }; }
+    return st; }
+  function proBg2D(ctx, sc, G, which) { // painted once: unlit sockets, sling rubbers, GI bulbs + warm pools
+    const bonus = which === 'bonus', st = lampSet(G, which), def = G.tables[which].def;
+    for (const sl of def.slings || []) { const [A, B, C] = sl.pts; ctx.save(); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C[0], C[1]); ctx.closePath();
+      ctx.strokeStyle = '#121214'; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      for (const p of [A, B, C]) { const g = ctx.createRadialGradient(p[0] - 1, p[1] - 1, 0.5, p[0], p[1], 5); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#a6aebe'); g.addColorStop(1, '#4d5464'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p[0], p[1], 4.4, 0, TAU); ctx.fill(); } }
+    for (const l of st.L) if (l.sh !== -1) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(-(l.rot || 0)); const s = lampSprite(l, false); ctx.drawImage(s.c, -s.ox, -s.oy, s.w, s.h); ctx.restore(); }
+    const bulbs = []; for (let y = 262; y <= 1000; y += 46) bulbs.push([24, y]); for (let y = 318; y <= 960; y += 46) bulbs.push([537, y]);
+    for (let i = 1; i < 24; i++) { const a = Math.PI + Math.PI * i / 24; bulbs.push([300 + Math.cos(a) * 274, 230 + Math.sin(a) * 204]); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const pool = glow(bonus ? '#f4d07e' : '#ffe4bd', 48, 1);
+    for (const [bx, by] of bulbs) { ctx.globalAlpha = bonus ? 0.13 : 0.1; blit(ctx, pool, bx, by, 0.9); } ctx.restore();
+    for (const [bx, by] of bulbs) { const g = ctx.createRadialGradient(bx - 0.6, by - 0.6, 0, bx, by, 2.8); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#ffe9c6'); g.addColorStop(1, 'rgba(255,214,150,0.4)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, TAU); ctx.fill(); }
+  }
+  function drawLamps2D(ctx, G, which, dt, alpha) {
+    const st = lampSet(G, which), { L, K, X } = st, t = G.clock || 0, bonus = which === 'bonus';
+    X.attract = G.mode !== 'play'; X.gi = G.tilted ? 0.12 : 1; X.t = t; if (L.prep) L.prep(G, t, X);
+    const up = Math.min(1, dt * 28), dn = Math.min(1, dt * 8);
+    for (let j = 0; j < L.length; j++) { let tg = +L[j].fn(G, t, X, L[j]) || 0; tg = tg < 0 ? 0 : tg > 1 ? 1 : tg; const k = K[j]; K[j] = k + (tg - k) * (tg > k ? up : dn); }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < L.length; j++) { const l = L[j], k = K[j] * alpha; if (!l.halo || k < 0.03) continue; ctx.globalAlpha = Math.min(1, k * (l.sh === -1 ? (bonus ? 0.5 : 0.35) : (bonus ? 0.85 : 0.7))); blit(ctx, glow(hex6(l.col), 48, 1), l.x, l.y, l.halo / 96 * (l.sh === -1 ? 1 : 1.5)); }
+    ctx.globalCompositeOperation = 'source-over';
+    for (let j = 0; j < L.length; j++) { const l = L[j], k = K[j] * alpha; if (l.sh === -1 || k < 0.03) continue; ctx.globalAlpha = Math.min(1, k); const s = lampSprite(l, true);
+      if (l.rot) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(-l.rot); ctx.drawImage(s.c, -s.ox, -s.oy, s.w, s.h); ctx.restore(); } else ctx.drawImage(s.c, l.x - s.ox, l.y - s.oy, s.w, s.h); }
+    ctx.restore();
+  }
   function buildBg(G, which) {
     const T = G.tables[which], def = T.def, w = T.world, bonus = which === 'bonus';
     const sc = R.s * R.dpr, c = mkCanvas(LW * sc, 1000 * sc), ctx = c.getContext('2d'); ctx.scale(c.width / LW, c.height / 1000);
@@ -1705,6 +1829,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(k.x, k.y, k.r + 7, 0, TAU); ctx.fill();
       for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; screw(ctx, k.x + Math.cos(a) * (k.r + 4), k.y + Math.sin(a) * (k.r + 4), 1.6); }
     }
+    if (PRO2 && BP.LAMPS) proBg2D(ctx, sc, G, which);
     for (const b of def.bumpers) bumperBase(ctx, sc, b, bonus);
     // clearcoat sheen + vignette (under the balls, so the ball is never obscured)
     ctx.save(); tablePath(ctx); ctx.clip();
@@ -2226,6 +2351,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (nl < 1) ctx.globalAlpha = nl;
     const ins = G.inserts[which]; for (let i = 0; i < ins.length; i++) if (ins[i].lit(t)) drawInsertLit(ctx, which + i, ins[i]);
     ctx.globalAlpha = 1;
+    if (PRO2 && BP.LAMPS) drawLamps2D(ctx, G, which, dt, nl < 1 ? nl : 1);
     const ag = !bonus && G.afterglow ? G.afterglow() : 0;
     if (ag > 0.002) { // v2.5 Golden Afterglow (Old School): every insert breathes a soft gold that fades back after The Void
       ctx.globalCompositeOperation = 'lighter'; const gg = glow('#f0c879', 48, 0.85);
@@ -2442,6 +2568,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     cocoa: 0x47291f, cinnamon: 0x7d5846, camel: 0xa88e78, olive: 0x4b5840, brick: 0x99323d, denim: 0x262f5d, mustard: 0xad903f, slate: 0x8e9099 };
   const AKS = { studio: '#cacbd0', mist: '#dcdde1', putty: '#c4bdba', stone: '#afa8a5', bone: '#e6e3de', ink: '#1c1a1d', graphite: '#423f42', cocoa: '#47291f',
     cinnamon: '#7d5846', camel: '#a88e78', olive: '#4b5840', brick: '#99323d', denim: '#262f5d', mustard: '#ad903f', slate: '#8e9099' };
+  const PRO = AK && QP.get('pro') !== '0'; // v3.5 pro table (NB-25); ?pro=0 = the v3.4 table
   function vinyl(col, o) { // matte-satin designer-vinyl plastic, like the toys' gloves, boots and masks
     return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.5, metalness: 0, envMapIntensity: 0.55 }, o || {})); }
   const _hsl = {};
@@ -2851,7 +2978,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const imgs = (BP.R && BP.R.imgs) || {}, W = AAA ? pfWidth(q) : q === 'high' ? (AK ? 2048 : 1200) : (AK ? 1440 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     if (AAA) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; } // v3.4: the painted art is resampled with the best filter at 4K
-    if (AK) { paintAkcbField(name, x, W, H, S, imgs); return c; }
+    if (AK) { if (PRO) paintProField(name, x, W, H, S, imgs); else paintAkcbField(name, x, W, H, S, imgs); return c; }
     const INK = '#121a2a', INK2 = '#1b2640', AMBER = '#d8a25a', OLIVE = '#8c9668', BONE = '#ece6da';
     if (name === 'bonus') { // The Void: the original art as a cool ink duotone with amber highlights
       const im = imgs.pfvoid; x.fillStyle = INK; x.fillRect(0, 0, W, H);
@@ -2893,6 +3020,100 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const st = step * S; for (let yy = Y; yy < Y + H; yy += st) { const g = x.createLinearGradient(0, yy, 0, yy + st); g.addColorStop(0, 'rgba(0,0,0,0.22)'); g.addColorStop(0.28, 'rgba(255,255,255,0.07)'); g.addColorStop(0.55, 'rgba(255,255,255,0.03)'); g.addColorStop(1, 'rgba(0,0,0,0.26)'); x.fillStyle = g; x.fillRect(X, yy, W, st);
       x.strokeStyle = 'rgba(230,227,222,0.16)'; x.lineWidth = 0.9 * S; x.setLineDash([3 * S, 2.4 * S]); x.beginPath(); x.moveTo(X, yy + 0.5); x.lineTo(X + W, yy + 0.5); x.stroke(); x.setLineDash([]); }
     x.restore(); }
+  // v3.5 PRO print (NB-25): the playfield art of a professional table. The calm AKCB studio stays (same palette, no neon) but it is now
+  // built like a real playfield: dark shot lanes the lamps sit in, a bumper stage dial, the eye set in a lamp band, toy pads, inlane /
+  // outlane guide lines, rulers along the walls, orbit path dots, the BEAST wordmark, shot labels, and the real camo BEAST art as a print layer.
+  function paintProField(name, x, W, H, S, imgs) {
+    const P = AKS, sans = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
+    const disc = (cx, cy, r, col, a) => { x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.fill(); x.restore(); };
+    const ring = (cx, cy, r, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; if (dash) x.setLineDash(dash.map(v => v * S)); x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.stroke(); x.restore(); };
+    const ell = (cx, cy, rx, ry, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; if (dash) x.setLineDash(dash.map(v => v * S)); x.beginPath(); x.ellipse(cx * S, cy * S, rx * S, ry * S, 0, 0, TAU); x.stroke(); x.restore(); };
+    const lane = (x0, y0, x1, y1, w, col, edge) => { x.save(); x.lineCap = 'round'; x.strokeStyle = col; x.lineWidth = w * S; x.beginPath(); x.moveTo(x0 * S, y0 * S); x.lineTo(x1 * S, y1 * S); x.stroke();
+      if (edge) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), nx = -dy / l * (w / 2 + 3), ny = dx / l * (w / 2 + 3); x.strokeStyle = edge; x.lineWidth = 1 * S; for (const k of [1, -1]) { x.beginPath(); x.moveTo((x0 + nx * k) * S, (y0 + ny * k) * S); x.lineTo((x1 + nx * k) * S, (y1 + ny * k) * S); x.stroke(); } } x.restore(); };
+    const text = (s, tx, ty, px, col, o) => { o = o || {}; x.save(); x.translate(tx * S, ty * S); if (o.rot) x.rotate(o.rot); x.fillStyle = col; x.textAlign = o.align || 'center'; x.textBaseline = 'middle'; x.font = `${o.w || 600} ${px * S}px ${sans}`; sp((o.ls == null ? 0.18 : o.ls) * px * S); x.fillText(s, 0, 0); sp(0); x.restore(); };
+    const ticksArc = (cx, cy, r0, r1, n, col, w, a0, a1) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; for (let i = 0; i < n; i++) { const a = (a0 || 0) + ((a1 == null ? TAU : a1) - (a0 || 0)) * i / n; x.beginPath(); x.moveTo((cx + Math.cos(a) * r0) * S, (cy + Math.sin(a) * r0) * S); x.lineTo((cx + Math.cos(a) * r1) * S, (cy + Math.sin(a) * r1) * S); x.stroke(); } x.restore(); };
+    if (name === 'bonus') {
+      x.fillStyle = P.ink; x.fillRect(0, 0, W, H);
+      const vg = x.createRadialGradient(W * 0.47, H * 0.33, 0, W * 0.47, H * 0.33, H * 0.62); vg.addColorStop(0, '#3d383b'); vg.addColorStop(0.5, '#262326'); vg.addColorStop(1, '#151316'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+      const im = imgs.pfvoid; if (im) { x.save(); x.globalAlpha = 0.42; x.drawImage(duotone(im, Math.min(600, W), Math.round(Math.min(600, W) * 1000 / 600), [24, 22, 25], [176, 148, 120], 1.7), 0, 0, W, H); x.restore(); }
+      const cx = 280, cy = 330;
+      // the rings and spokes the light show runs on: printed lamp wells, hairlines, a dial of ticks
+      disc(cx, cy, 196, 'rgba(20,18,21,0.55)'); ell(cx, cy, 158, 152, 'rgba(173,144,63,0.35)', 12); ell(cx, cy, 158, 152, 'rgba(230,227,222,0.22)', 0.8);
+      ell(cx, cy, 176, 170, 'rgba(230,227,222,0.18)', 0.8, [2, 5]); ell(cx, cy, 140, 134, 'rgba(230,227,222,0.14)', 0.8);
+      ticksArc(cx, cy, 184, 194, 96, 'rgba(230,227,222,0.22)', 0.8);
+      ell(cx, cy, 72, 70, 'rgba(168,142,120,0.4)', 10); ell(cx, cy, 72, 70, 'rgba(230,227,222,0.25)', 0.8);
+      [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 7 / 6, Math.PI * 11 / 6].forEach(a => lane(cx + Math.cos(a) * 82, cy + Math.sin(a) * 78, cx + Math.cos(a) * 134, cy + Math.sin(a) * 127, 15, 'rgba(173,144,63,0.22)', 'rgba(230,227,222,0.18)'));
+      // golden-eye sockets
+      const eyes = [[110, 170], [450, 170], [280, 150], [80, 330], [480, 330], [150, 480], [410, 480], [280, 500], [200, 620], [360, 620], [280, 220], [280, 440]];
+      eyes.forEach(([ex, ey], i) => { disc(ex, ey, 27, 'rgba(20,18,21,0.7)'); ring(ex, ey, 21, 'rgba(173,144,63,0.5)', 5); ring(ex, ey, 27, i ? 'rgba(230,227,222,0.3)' : 'rgba(230,227,222,0.6)', 0.8); });
+      // side lamp columns, the centre chevron strip, inlane strips, the countdown bar
+      [40, 520].forEach(lx => lane(lx, 400, lx, 640, 16, 'rgba(20,18,21,0.75)', 'rgba(230,227,222,0.2)'));
+      lane(280, 552, 280, 668, 26, 'rgba(20,18,21,0.75)', 'rgba(230,227,222,0.2)');
+      [77, 483].forEach(lx => lane(lx, 708, lx, 748, 20, 'rgba(20,18,21,0.75)', null));
+      lane(186, 776, 374, 776, 14, 'rgba(20,18,21,0.85)', 'rgba(230,227,222,0.25)');
+      text('SECONDS', 280, 794, 5.5, 'rgba(230,227,222,0.55)', { ls: 0.5 });
+      text('THE VOID', 280, 700, 19, 'rgba(230,227,222,0.5)', { w: 300, ls: 0.6 });
+      text('BONUS TABLE  ·  2X SCORING', 280, 724, 6, 'rgba(173,144,63,0.85)', { ls: 0.45 });
+      // the arch: dotted path + rulers on the walls
+      x.save(); x.strokeStyle = 'rgba(230,227,222,0.25)'; x.lineWidth = 1.4 * S; x.setLineDash([1.5 * S, 7 * S]); x.lineCap = 'round'; x.beginPath(); x.ellipse(300 * S, 230 * S, 252 * S, 184 * S, 0, Math.PI, TAU); x.stroke(); x.restore();
+      for (let y = 260; y < 900; y += 20) { x.fillStyle = 'rgba(230,227,222,' + (y % 100 === 0 ? 0.4 : 0.18) + ')'; x.fillRect(25 * S, y * S, (y % 100 === 0 ? 9 : 5) * S, 0.8 * S); x.fillRect((535 - (y % 100 === 0 ? 9 : 5)) * S, y * S, (y % 100 === 0 ? 9 : 5) * S, 0.8 * S); }
+      paperGrain(x, W, H, 0.05); return;
+    }
+    // ---- main table ----
+    x.fillStyle = P.studio; x.fillRect(0, 0, W, H);
+    const vg = x.createRadialGradient(W * 0.46, H * 0.42, 0, W * 0.46, H * 0.42, H * 0.72); vg.addColorStop(0, '#dcdde1'); vg.addColorStop(0.55, '#cbccd1'); vg.addColorStop(1, '#adafb5'); x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    // art layer: the real camo BEAST, a large quiet duotone print behind the right side of the field
+    const fig = imgs.camo; if (fig) { const fh = 560 * S, fw = fh * fig.width / fig.height; x.save(); x.globalAlpha = 0.16; x.drawImage(duotone(fig, Math.round(fw), Math.round(fh), [28, 26, 29], [202, 203, 208], 1.05), 560 * S - fw * 0.82, 250 * S, fw, fh); x.restore(); }
+    // colour fields up top: olive knit (balaclava) and camel suede, as before, with a bone pinstripe that follows the arch
+    x.save(); x.beginPath(); x.arc(0, 0, 360 * S, 0, TAU); x.clip(); x.fillStyle = P.olive; x.fillRect(0, 0, 360 * S, 360 * S); knit(x, 0, 0, 360 * S, 360 * S, 'rgba(230,227,222,1)', S, 0.09); x.restore();
+    x.save(); x.beginPath(); x.arc(540 * S, 0, 250 * S, 0, TAU); x.clip(); x.fillStyle = P.camel; x.fillRect(290 * S, 0, 250 * S, 250 * S); x.restore();
+    ring(0, 0, 366, 'rgba(230,227,222,0.7)', 1); ring(540, 0, 256, 'rgba(28,26,29,0.4)', 1);
+    x.save(); x.strokeStyle = 'rgba(230,227,222,0.75)'; x.lineWidth = 1.1 * S; x.beginPath(); x.ellipse(300 * S, 230 * S, 262 * S, 194 * S, 0, Math.PI * 1.04, Math.PI * 1.96); x.stroke();
+    x.strokeStyle = 'rgba(28,26,29,0.5)'; x.setLineDash([1.4 * S, 8 * S]); x.lineCap = 'round'; x.lineWidth = 1.6 * S; x.beginPath(); x.ellipse(300 * S, 230 * S, 246 * S, 178 * S, 0, Math.PI * 1.06, Math.PI * 1.94); x.stroke(); x.restore();
+    // top lanes: an ink band behind the E-Y-E rollovers
+    x.save(); x.fillStyle = 'rgba(28,26,29,0.82)'; x.beginPath(); x.roundRect ? x.roundRect(184 * S, 84 * S, 192 * S, 76 * S, 14 * S) : x.rect(184 * S, 84 * S, 192 * S, 76 * S); x.fill(); x.restore();
+    text('E Y E  LANES', 280, 170, 5.6, 'rgba(28,26,29,0.8)', { ls: 0.5 });
+    // pop-bumper stage: a dial. Ink lamp band, ticks, bone disc with fine rings
+    disc(280, 268, 122, P.ink, 0.92); disc(280, 268, 100, P.bone, 1); ticksArc(280, 268, 116, 121, 72, 'rgba(230,227,222,0.45)', 0.8);
+    ring(280, 268, 84, 'rgba(28,26,29,0.22)', 0.8); ring(280, 268, 62, 'rgba(28,26,29,0.16)', 0.8, [2, 4]); ring(280, 268, 100, 'rgba(28,26,29,0.9)', 1.4);
+    x.save(); x.beginPath(); x.arc(280 * S, 268 * S, 100 * S, 0, TAU); x.clip(); knit(x, 180 * S, 168 * S, 200 * S, 200 * S, 'rgba(28,26,29,1)', S, 0.05); x.restore();
+    text('POP', 280, 192, 5.2, 'rgba(28,26,29,0.55)', { ls: 0.6 });
+    // shot lanes: dark ink stripes the chevrons sit in, with bone hairline edges; labels under them
+    lane(150, 562, 150, 628, 30, 'rgba(28,26,29,0.86)', 'rgba(28,26,29,0.35)'); lane(410, 562, 410, 628, 30, 'rgba(28,26,29,0.86)', 'rgba(28,26,29,0.35)');
+    lane(46, 388, 46, 456, 26, 'rgba(28,26,29,0.86)', null); lane(515, 388, 515, 456, 24, 'rgba(28,26,29,0.86)', null);
+    text('LEFT RAMP', 150, 646, 5.4, 'rgba(28,26,29,0.85)', { ls: 0.35 }); text('WIRE RAMP', 410, 646, 5.4, 'rgba(28,26,29,0.85)', { ls: 0.35 });
+    text('ORBIT', 46, 474, 4.8, 'rgba(28,26,29,0.8)', { ls: 0.4 }); text('ORBIT', 515, 474, 4.8, 'rgba(28,26,29,0.8)', { ls: 0.4 });
+    text('SPINNER', 46, 336, 4.6, 'rgba(230,227,222,0.85)', { ls: 0.4 });
+    // the BEAST wordmark between the ramp mouths
+    text('BEAST', 280, 410, 21, 'rgba(28,26,29,0.82)', { w: 700, ls: 0.42 });
+    // toy pads: an ink disc with a bone ring and ticks under every toy
+    [[112, 212], [488, 368], [98, 590], [492, 612]].forEach(([tx, ty]) => { disc(tx, ty + 6, 26, P.ink, 0.88); ring(tx, ty + 6, 30, 'rgba(28,26,29,0.55)', 1); ticksArc(tx, ty + 6, 31.5, 35, 16, 'rgba(28,26,29,0.45)', 0.8); });
+    // the eye: cocoa knit ring, an ink lamp band (the Void progress lamps), bone disc, the painted eye with an ink lid line
+    disc(BE.x, BE.y, 168, P.cocoa, 1); x.save(); x.beginPath(); x.arc(BE.x * S, BE.y * S, 168 * S, 0, TAU); x.clip(); knit(x, (BE.x - 168) * S, (BE.y - 168) * S, 336 * S, 336 * S, 'rgba(168,142,120,1)', S, 0.2); x.restore();
+    x.save(); x.strokeStyle = 'rgba(28,26,29,0.9)'; x.lineWidth = 16 * S; x.beginPath(); x.arc(BE.x * S, BE.y * S, 146 * S, -Math.PI / 2 + 0.68, -Math.PI / 2 + 0.82 + TAU - 1.5); x.stroke(); x.restore();
+    ring(BE.x, BE.y, 156, 'rgba(230,227,222,0.35)', 0.8); ring(BE.x, BE.y, 136, 'rgba(230,227,222,0.35)', 0.8);
+    disc(BE.x, BE.y, 124, P.bone, 1); ring(BE.x, BE.y, 124, P.ink, 1.6); ring(BE.x, BE.y, 116, 'rgba(28,26,29,0.2)', 0.8, [2, 3]);
+    const pf = imgs.pfmain; if (pf) { const k = pf.width / 600, ew = 190, eh = 104; x.save(); x.beginPath(); x.ellipse(BE.x * S, BE.y * S, ew / 2 * S, eh / 2 * S, 0, 0, TAU); x.clip(); x.drawImage(pf, (BE.x - ew / 2) * k, (BE.y - eh / 2) * k, ew * k, eh * k, (BE.x - ew / 2) * S, (BE.y - eh / 2) * S, ew * S, eh * S); x.restore();
+      x.strokeStyle = P.ink; x.lineWidth = 3 * S; x.beginPath(); x.ellipse(BE.x * S, BE.y * S, ew / 2 * S, eh / 2 * S, 0, 0, TAU); x.stroke(); }
+    text('THE VOID', BE.x, BE.y + 92, 6.2, 'rgba(28,26,29,0.7)', { ls: 0.6 });
+    // drop-target lamp strip, scoop ring
+    lane(232, 572, 328, 572, 18, 'rgba(28,26,29,0.82)', null); ring(280, 478, 22, 'rgba(28,26,29,0.65)', 1.2); ring(280, 478, 27, 'rgba(28,26,29,0.3)', 0.8, [1.5, 3]);
+    // the flipper zone: denim puffer field with quilted channels, inlane / outlane guide lines, a bonus-X strip
+    x.save(); x.beginPath(); x.moveTo(0, 842 * S); x.quadraticCurveTo(270 * S, 776 * S, 540 * S, 842 * S); x.lineTo(540 * S, H); x.lineTo(0, H); x.closePath(); x.clip(); quilt(x, 0, 770 * S, 540 * S, H - 770 * S, S, P.denim, 22); x.restore();
+    x.strokeStyle = 'rgba(230,227,222,0.6)'; x.lineWidth = 1.2 * S; x.beginPath(); x.moveTo(0, 842 * S); x.quadraticCurveTo(270 * S, 776 * S, 540 * S, 842 * S); x.stroke();
+    lane(222, 820, 338, 820, 22, 'rgba(28,26,29,0.75)', 'rgba(230,227,222,0.35)');
+    for (const m of [1, -1]) { const X = v => (m === 1 ? v : 560 - v);
+      x.save(); x.strokeStyle = 'rgba(230,227,222,0.45)'; x.lineWidth = 1 * S; x.setLineDash([5 * S, 4 * S]); x.beginPath(); x.moveTo(X(76) * S, 650 * S); x.lineTo(X(76) * S, 830 * S); x.lineTo(X(190) * S, 852 * S); x.stroke(); x.restore();
+      text(m === 1 ? 'KICKBACK' : 'SPECIAL', X(39), 800, 4.6, 'rgba(28,26,29,0.75)', { rot: -Math.PI / 2, ls: 0.45 }); text('RETURN', X(77), 740, 4.4, 'rgba(28,26,29,0.7)', { rot: -Math.PI / 2, ls: 0.45 }); }
+    // shooter lane: stone, an ink hairline, ruler ticks and the skill-shot label
+    x.fillStyle = P.stone; x.fillRect(540 * S, 0, 60 * S, H); x.strokeStyle = 'rgba(28,26,29,0.45)'; x.lineWidth = 1.2 * S; x.beginPath(); x.moveTo(540 * S, 300 * S); x.lineTo(540 * S, 1000 * S); x.stroke();
+    lane(560, 784, 560, 892, 24, 'rgba(28,26,29,0.82)', null); text('SKILL SHOT', 560, 740, 5, 'rgba(28,26,29,0.8)', { rot: -Math.PI / 2, ls: 0.5 });
+    for (let y = 300; y < 980; y += 20) { x.fillStyle = 'rgba(28,26,29,' + (y % 100 === 0 ? 0.55 : 0.28) + ')'; x.fillRect(572 * S, y * S, (y % 100 === 0 ? 6 : 3.5) * S, 0.8 * S); }
+    // rulers along the left wall and the right side, numbered every 100
+    for (let y = 260; y < 880; y += 20) { const big = y % 100 === 0; x.fillStyle = 'rgba(28,26,29,' + (big ? 0.55 : 0.28) + ')'; x.fillRect(25 * S, y * S, (big ? 8 : 4.5) * S, 0.8 * S); x.fillRect((535 - (big ? 8 : 4.5)) * S, y * S, (big ? 8 : 4.5) * S, 0.8 * S);
+      if (big) { text(String(y / 100).padStart(2, '0'), 38, y, 3.6, 'rgba(28,26,29,0.5)', { ls: 0.2, w: 500 }); } }
+    paperGrain(x, W, H, 0.04);
+  }
   function paintAkcbField(name, x, W, H, S, imgs) {
     const P = AKS, sans = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
     const disc = (cx, cy, r, col, a) => { x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.fill(); x.restore(); };
@@ -3102,6 +3323,14 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const cap = new THREE.Mesh(new THREE.SphereGeometry(b.r * 0.86, rec.bumpSeg, 10, 0, TAU, 0, Math.PI / 2), vinyl(AKP.bone, { roughness: 0.42, emissive: 0xffffff, emissiveIntensity: 0 })); cap.scale.y = 0.62; cap.position.y = 20; cap.castShadow = true;
     [base, body, band, cap].forEach(m => { m.material.userData.noPal = true; });
     grp.add(base, body, band, cap); grp.position.set(b.x, 0, b.y); grp.userData = { body, cap, col: new THREE.Color(col).getHex(), b, ak: true };
+    if (PRO) { // v3.5: a real pop bumper: bone skirt with an ink edge, a chrome ring, and a printed, lit cap
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(b.r + 8, b.r + 8, 1.6, rec.bumpSeg + 4), proMat(q, AKP.bone, { roughness: 0.4 })); skirt.position.y = 9.5;
+      const skirtE = new THREE.Mesh(new THREE.CylinderGeometry(b.r + 9.2, b.r + 9.2, 1.1, rec.bumpSeg + 4), proMat(q, AKP.ink, { roughness: 0.5 })); skirtE.position.y = 9.4;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(b.r * 0.95, 1.5, 6, rec.bumpSeg + 4), (AAA && q !== 'low') ? chromeMat(q) : vinyl(AKP.slate, { roughness: 0.3, metalness: 0.6 })); ring.rotation.x = Math.PI / 2; ring.position.y = 15.5;
+      const tex = capTex(bonus), top = new THREE.Mesh(new THREE.CircleGeometry(b.r * 0.78, rec.bumpSeg + 4), proMat(q, 0xffffff, { map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.3, roughness: 0.25, metalness: 0 }));
+      top.rotation.x = -Math.PI / 2; top.position.y = 20 + b.r * 0.86 * 0.62 + 0.15; top.renderOrder = 3;
+      cap.material.color.setHex(0xf6efe2); cap.material.roughness = 0.22;
+      [skirt, skirtE, ring, top].forEach(m => { m.material.userData.noPal = true; m.castShadow = q === 'high'; }); grp.add(skirt, skirtE, ring, top); grp.userData.capLamp = top.material; grp.userData.pro = true; }
     return grp;
   }
   // v2.2: solid sling plastics with a printed neon arrow (concept art); the old 3D table only had the chrome rails
@@ -3959,6 +4188,13 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       const prof = [[-W - T, Hh], [-W - T, -T], [W + T, -T], [W + T, Hh], [W, Hh], [W, 0], [-W, 0], [-W, Hh]];
       const deck = new THREE.Mesh(sweepGeo(curve, segs, prof, true), plasticMat(q, AKP.bone, 0.93)); deck.castShadow = true; deck.receiveShadow = q === 'high'; deck.name = 'rampDeck'; grp.add(deck);
       for (const sgn of [-1, 1]) { const rc = offsetCurve(curve, 60, sgn * (W + T * 0.5), Hh + 1.1); grp.add(new THREE.Mesh(new THREE.TubeGeometry(rc, segs, 1.25, q === 'high' ? 10 : 6, false), chrome)); }
+      if (PRO) { // v3.5: printed ramp decal down the middle of the deck (ink band, bone edges, mustard arrows pointing up the ramp, the wordmark)
+        const tex = canvasTex('rampDecal', 128, 512, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(28,26,29,0.9)'; x.fillRect(30, 0, 68, h); x.fillStyle = 'rgba(230,227,222,0.95)'; x.fillRect(24, 0, 3, h); x.fillRect(101, 0, 3, h);
+          x.fillStyle = '#ad903f'; for (const y0 of [40, 110]) { x.beginPath(); x.moveTo(40, y0 + 26); x.lineTo(64, y0); x.lineTo(88, y0 + 26); x.lineTo(88, y0 + 38); x.lineTo(64, y0 + 12); x.lineTo(40, y0 + 38); x.closePath(); x.fill(); }
+          x.save(); x.translate(64, 330); x.rotate(-Math.PI / 2); x.fillStyle = 'rgba(230,227,222,0.92)'; x.font = `700 26px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; if (x.letterSpacing !== undefined) x.letterSpacing = '6px'; x.fillText('BEAST', 0, 0); x.restore(); }, [1, 9]);
+        if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.ClampToEdgeWrapping; tex.needsUpdate = true;
+        const dm = proMat(q, 0xffffff, { map: tex, transparent: true, roughness: 0.32, metalness: 0, side: THREE.DoubleSide }); dm.depthWrite = false; dm.polygonOffset = true; dm.polygonOffsetFactor = -2;
+        const decal = new THREE.Mesh(ribbonGeo(offsetCurve(curve, 60, 0, 0.3), segs, 2 * W - 1), dm); decal.renderOrder = 3; decal.name = 'rampDecal'; grp.add(decal); }
     } else { // wire ramp: two chrome floor wires + two higher guide wires, tied by flat cross straps
       const wr = 1.05, rs = q === 'high' ? 8 : 5;
       for (const [ds, du] of [[-6.5, 0], [6.5, 0], [-11, 7], [11, 7]]) grp.add(new THREE.Mesh(new THREE.TubeGeometry(offsetCurve(curve, 60, ds, du), segs, wr, rs, false), chrome));
@@ -4108,6 +4344,206 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       it.pm.material.opacity = fade * puff; it.pm.scale.setScalar(age < 0.6 ? 0.8 + age * 1.2 : 1.1 + done * 0.35);
     });
   }
+  // ---- v3.5 PRO TABLE (NB-25, Ogbe pt51u: "fully remade ... look like a professional game") -------------------------------------------
+  // Real pinball hardware on the AKCB table: standing steel guide walls and a tall outer wall, chrome posts with black rubber rings and
+  // star caps, slingshot rubbers + posts + printed plastics (the real toy art), lit pop-bumper caps, printed drop-target faces, bone lane
+  // guides, a printed apron with the rules card, dozens of GI bulbs and a lit insert layout with light shows. Every lamp is ONE instanced
+  // draw (lampField: round / arrow / chevron / triangle inserts + their soft floor light, normal alpha blending, never additive) and the GI
+  // bulbs one more; per frame only a small float array changes. Physics is untouched (same segments / circles). ?pro=0 = the v3.4 table.
+  const LC = BP.LAMPS.LC, wave = BP.LAMPS.wave;
+  const LF_VS = 'attribute vec3 iPos; attribute vec4 iData; attribute vec3 iCol; attribute vec3 iOff; varying vec2 vUv; varying vec4 vD; varying vec3 vC; varying vec3 vO;\n' +
+    'void main(){ vec2 p=(uv-0.5)*iData.x; float c=cos(iData.y), s=sin(iData.y); vec2 r=vec2(c*p.x-s*p.y, s*p.x+c*p.y); vUv=uv; vD=iData; vC=iCol; vO=iOff;\n' +
+    ' gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(iPos.x+r.x, iPos.y, iPos.z-r.y, 1.0); }'; // -r.y keeps the quad front-facing from above
+  const LF_FS = [
+    'uniform float uHot; uniform float uHalo; uniform vec3 uBez; varying vec2 vUv; varying vec4 vD; varying vec3 vC; varying vec3 vO;',
+    'float sdTri(vec2 p, float w, float h){ p.x=abs(p.x); vec2 q=vec2(w,h); vec2 a=p-q*clamp(dot(p,q)/dot(q,q),0.0,1.0); vec2 b=p-q*vec2(clamp(p.x/q.x,0.0,1.0),1.0); float s=-sign(q.y); vec2 d=min(vec2(dot(a,a),s*(p.x*q.y-p.y*q.x)),vec2(dot(b,b),s*(p.y-q.y))); return -sqrt(d.x)*sign(d.y); }',
+    'float sdBox(vec2 p, vec2 b){ vec2 d=abs(p)-b; return length(max(d,0.0))+min(max(d.x,d.y),0.0); }',
+    'float shapeD(vec2 q, float sh){',
+    ' if (sh<0.5) return length(q)-0.7;',
+    ' if (sh<1.5) return min(sdTri(vec2(q.x,0.82-q.y),0.66,0.8), sdBox(q-vec2(0.0,-0.38),vec2(0.24,0.44)));',
+    ' if (sh<2.5) return max(sdTri(vec2(q.x,0.8-q.y),0.8,1.0), -sdTri(vec2(q.x,0.3-q.y),0.8,1.0));',
+    ' if (sh<3.5) return sdTri(vec2(q.x,0.78-q.y),0.75,1.4);',
+    ' return length(q)-0.6; }',
+    'void main(){ vec2 q=(vUv-0.5)*2.0; float sh=vD.z, k=vD.w, r=length(q);',
+    ' if (sh>8.5) { float h=max(0.0,1.0-r); float a=h*h*k*uHalo; if (a<0.004) discard; gl_FragColor=vec4(vC*max(1.0,uHot*0.8),a); }',
+    ' else { float d=shapeD(q,sh); float bw=sh>3.5?0.22:0.14; float o=d-bw; if (o>0.03) discard;',
+    '  float ae=1.0-smoothstep(-0.03,0.03,o); float g=1.0-smoothstep(-0.04,0.03,d);',
+    '  vec3 off=vO*(0.8+0.45*clamp(1.0-r,0.0,1.0)); vec3 on=vC*(0.92+0.45*clamp(1.0-r,0.0,1.0))*uHot;',
+    '  vec3 gl=mix(off,on,k)+vec3(0.08)*(1.0-k*0.7)*(1.0-smoothstep(0.0,0.42,length(q-vec2(-0.26,0.3))));',
+    '  vec3 bz=sh>3.5 ? mix(vec3(0.62,0.6,0.58),vec3(0.18,0.17,0.17),smoothstep(-0.5,0.6,-q.y)) : uBez;',
+    '  gl_FragColor=vec4(mix(bz,gl,g),ae); }',
+    '#include <colorspace_fragment>',
+    '}'].join('\n');
+  // lamps (rot: the arrow points along table (dx, dy) when rot = atan2(-dx, -dy); 0 = up the table): [{ x, y, h, s (size), rot, sh (0 round, 1 arrow, 2 chevron, 3 triangle, 4 small lamp, -1 = light pool only), col, halo (pool size), fn(G, t, X) -> 0..1 }]
+  function makeLampField(lamps, q, halo, grow) {
+    const lean = !!(QSET[q] && QSET[q].lean), halos = (q === 'low' || (lean && !lamps.voidShow)) ? [] : lamps.filter(l => l.halo), solid = lamps.filter(l => l.sh !== -1), n = halos.length + solid.length;
+    const base = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
+    const P = new Float32Array(n * 3), D = new Float32Array(n * 4), C = new Float32Array(n * 3), O = new Float32Array(n * 3), link = new Int16Array(n), c = new THREE.Color(), ink = new THREE.Color(AKP.ink);
+    let i = 0; const put = (l, halo) => { const li = lamps.indexOf(l); P[i * 3] = l.x; P[i * 3 + 1] = (l.h || 0.75) - (halo ? 0.12 : 0); P[i * 3 + 2] = l.y;
+      D[i * 4] = (halo ? l.halo : l.s) * (grow || 1); D[i * 4 + 1] = l.rot || 0; D[i * 4 + 2] = halo ? 9 : (l.sh || 0); c.setHex(l.col); C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
+      const o = c.clone().multiplyScalar(0.3).lerp(ink, 0.3); O[i * 3] = o.r; O[i * 3 + 1] = o.g; O[i * 3 + 2] = o.b; link[i] = li; i++; };
+    halos.forEach(l => put(l, true)); solid.forEach(l => put(l, false));
+    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(P, 3)); const dA = new THREE.InstancedBufferAttribute(D, 4); dA.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iData', dA);
+    g.setAttribute('iCol', new THREE.InstancedBufferAttribute(C, 3)); g.setAttribute('iOff', new THREE.InstancedBufferAttribute(O, 3)); g.instanceCount = n;
+    const mat = new THREE.ShaderMaterial({ vertexShader: LF_VS, fragmentShader: LF_FS, transparent: true, depthWrite: false, toneMapped: false, uniforms: { uHot: { value: 1 }, uHalo: { value: halo || 0.6 }, uBez: { value: new THREE.Color(0x29262a) } } });
+    mat.userData.noPal = true;
+    const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 2; m.name = 'lampField';
+    m.userData = { lamps, link, D, attr: dA, k: new Float32Array(lamps.length), noPal: true, X: {} };
+    return m;
+  }
+  function updateLampField(m, G, dt) {
+    const u = m.userData, L = u.lamps, K = u.k, t = G.clock || 0, D = u.D, link = u.link, X = u.X;
+    m.material.uniforms.uHot.value = AAA ? HOT() : 1;
+    X.attract = G.mode !== 'play'; X.gi = G.tilted ? 0.12 : 1; X.t = t; if (u.prep) u.prep(G, t, X);
+    const up = Math.min(1, dt * 28), down = Math.min(1, dt * 8);
+    for (let j = 0; j < L.length; j++) { let tg = +L[j].fn(G, t, X, L[j]) || 0; tg = tg < 0 ? 0 : tg > 1 ? 1 : tg; const k = K[j]; K[j] = k + (tg - k) * (tg > k ? up : down); }
+    for (let i = 0; i < link.length; i++) D[i * 4 + 3] = K[link[i]];
+    u.attr.needsUpdate = true;
+  }
+  function makeBulbs(list) {
+    const geo = new THREE.SphereGeometry(2.5, 6, 4), mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }); mat.userData.noPal = true;
+    const m = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), c = new THREE.Color();
+    list.forEach((b, i) => { M.makeTranslation(b.x, b.h, b.y); m.setMatrixAt(i, M); c.setHex(b.col); m.setColorAt(i, c); });
+    m.userData = { list, noPal: true, lvl: -1, cols: list.map(b => new THREE.Color(b.col)) }; m.name = 'giBulbs'; m.frustumCulled = false; return m;
+  }
+  function updateBulbs(m, G) {
+    const u = m.userData, t = G.clock || 0, gi = G.tilted ? 0.15 : 1, hot = AAA ? Math.min(1.5, HOT()) : 1, c = _bc || (_bc = new THREE.Color());
+    const anim = u.list.some(b => b.fn); if (!anim && u.lvl === gi) return; u.lvl = gi;
+    u.list.forEach((b, i) => { const k = (b.fn ? b.fn(G, t) : 1) * gi; c.copy(u.cols[i]).multiplyScalar(0.18 + 0.82 * k).multiplyScalar(k > 0.5 ? hot : 1); m.setColorAt(i, c); });
+    m.instanceColor.needsUpdate = true;
+  }
+  let _bc = null;
+
+  function bulbsFor(def, bonus) {
+    const B = [], push = (x, y, h, col, fn) => B.push({ x, y, h, col, fn });
+    for (let y = 262; y <= 1000; y += 46) push(22, y, 33.6, LC.warm);
+    for (let y = 318; y <= 960; y += 46) push(540, y, 16.5, LC.warm);
+    for (let y = 300; y <= 1000; y += 70) push(583, y, 33.6, LC.warm);
+    const n = 24; for (let i = 1; i < n; i++) { const a = Math.PI + Math.PI * i / n, x = 300 + Math.cos(a) * 276, y = 230 + Math.sin(a) * 206; push(x, y, 33.6, LC.warm); }
+    if (bonus) B.forEach((b, i) => { b.col = [LC.gold, LC.warm, LC.camel][i % 3]; b.fn = (G, t) => 0.35 + 0.65 * wave(t, i, 6, 12); });
+    return B;
+  }
+  // printed canvases for the hardware
+  // v3.5 perf: on the lean tiers (medium / low) the pro hardware uses Lambert (one diffuse term, emissive kept) instead of PBR
+  function proMat(q, col, o) { o = o || {}; let m; if (QSET[q] && QSET[q].lean) { const L = { color: col }; for (const k of ['map', 'emissive', 'emissiveMap', 'emissiveIntensity', 'transparent', 'opacity', 'side']) if (o[k] !== undefined) L[k] = o[k]; m = new THREE.MeshLambertMaterial(L); }
+    else m = vinyl(col, o); m.userData.noPal = true; return m; }
+  function colTex(t) { if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; }
+  function capTex(bonus) { return colTex(canvasTex('procap' + (bonus ? 'v' : 'm'), 256, 256, (x, w) => { const c = w / 2;
+    x.fillStyle = AKS.bone; x.fillRect(0, 0, w, w);
+    const g = x.createRadialGradient(c, c, 0, c, c, c); g.addColorStop(0, 'rgba(255,250,240,0.9)'); g.addColorStop(0.7, 'rgba(230,227,222,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w);
+    x.strokeStyle = AKS.ink; x.lineWidth = 7; x.beginPath(); x.arc(c, c, c - 10, 0, TAU); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(c, c, c - 34, 0, TAU); x.stroke();
+    x.fillStyle = AKS.ink; x.font = `600 22px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const word = bonus ? 'THE VOID · THE VOID · ' : 'BEAST · BEAST · BEAST · ';
+    for (let i = 0; i < word.length; i++) { const a = -Math.PI / 2 + i / word.length * TAU; x.save(); x.translate(c + Math.cos(a) * (c - 22), c + Math.sin(a) * (c - 22)); x.rotate(a + Math.PI / 2); x.fillText(word[i], 0, 0); x.restore(); }
+    x.fillStyle = bonus ? AKS.mustard : AKS.brick; x.beginPath(); x.arc(c, c, 30, 0, TAU); x.fill(); x.fillStyle = AKS.ink; x.beginPath(); x.arc(c, c, 13, 0, TAU); x.fill(); x.fillStyle = AKS.bone; x.beginPath(); x.arc(c - 5, c - 6, 4, 0, TAU); x.fill(); })); }
+  function dropTex(i) { return colTex(canvasTex('prodrop' + i, 64, 96, (x, w, h) => { x.fillStyle = AKS.bone; x.fillRect(0, 0, 64, 96); x.fillStyle = AKS.ink; x.fillRect(0, 0, 64, 10); x.fillRect(0, 86, 64, 10);
+    x.fillStyle = [AKS.brick, AKS.mustard, AKS.denim][i % 3]; x.fillRect(8, 18, 48, 8); x.fillStyle = AKS.ink; x.font = `700 40px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 32, 58); })); }
+  function plasticTex(side, bonus, tri, key) {
+    const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const T = tri.map(p => [p[0] * W, p[1] * H]), path = (k) => { const cx = (T[0][0] + T[1][0] + T[2][0]) / 3, cy = (T[0][1] + T[1][1] + T[2][1]) / 3; x.beginPath(); T.forEach((p, i) => { const q = [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]; i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); };
+    x.fillStyle = bonus ? AKS.graphite : AKS.bone; x.fillRect(0, 0, W, H);
+    x.save(); path(0.9); x.clip(); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bonus ? '#2c292c' : '#d8d2c8'); g.addColorStop(1, bonus ? '#1c1a1d' : '#b9b2aa'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    knit(x, 0, 0, W, H, bonus ? 'rgba(168,142,120,1)' : 'rgba(28,26,29,1)', 2.2, 0.08);
+    const im = BP.R && BP.R.imgs && BP.R.imgs[key]; // the real toy art (existing sprite), large, as the plastic's illustration
+    if (im && im.width) { const hh = H * 0.86, ww = hh * im.width / im.height, ox = side === 'L' ? W * 0.02 : W * 0.98 - ww; x.globalAlpha = bonus ? 0.55 : 0.95; x.drawImage(im, ox, H * 0.1, ww, hh); x.globalAlpha = 1; }
+    x.restore();
+    x.strokeStyle = AKS.ink; x.lineWidth = 9; x.lineJoin = 'round'; path(0.94); x.stroke();
+    x.strokeStyle = bonus ? AKS.mustard : AKS.brick; x.lineWidth = 3; path(0.84); x.stroke();
+    const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso(8); return t;
+  }
+  function apronTex(bonus) { return colTex(canvasTex('proapron' + (bonus ? 'v' : 'm'), 2048, 512, (x, w, h) => { const S = w / 444, X = v => (v - 58) * S, Y = v => (v - 900) * S * (512 / 461);
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b282b'); g.addColorStop(1, AKS.ink); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    knit(x, 0, 0, w, h, 'rgba(168,142,120,1)', S * 0.7, 0.07);
+    const sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; }; x.textBaseline = 'alphabetic';
+    // left card: the rules
+    const card = (x0, x1, y0, y1) => { x.strokeStyle = 'rgba(230,227,222,0.55)'; x.lineWidth = 1.2 * S; x.strokeRect(X(x0), Y(y0), X(x1) - X(x0), Y(y1) - Y(y0)); };
+    card(64, 182, 909, 996); card(378, 496, 909, 996);
+    x.textAlign = 'left'; x.fillStyle = AKS.bone; x.font = `600 ${8.2 * S}px ${FONT}`; sp(1.6 * S); x.fillText(bonus ? 'THE VOID' : 'BEAST PINBALL', X(70), Y(922));
+    x.fillStyle = AKS.mustard; x.fillRect(X(70), Y(926), 26 * S, 1.6 * S);
+    x.font = `500 ${5.1 * S}px ${FONT}`; sp(0.7 * S); x.fillStyle = 'rgba(230,227,222,0.92)';
+    const rules = bonus ? ['COLLECT THE GOLDEN EYES', 'EVERY SCORE COUNTS 2X', '19 SECONDS · FREE DRAINS', 'THE SUPER EYE IS WORTH MORE'] : ['WAKE ALL 4 BEASTS · MULTIBALL', 'CLEAR THE DROPS · MISSIONS', 'E · Y · E LANES · BONUS X', 'REACH 250K · THE VOID'];
+    rules.forEach((r, i) => { x.fillStyle = AKS.mustard; x.fillText(String(i + 1), X(70), Y(940 + i * 13)); x.fillStyle = 'rgba(230,227,222,0.92)'; x.fillText(r, X(78), Y(940 + i * 13)); });
+    // right card: credits (game by Ogbe, art made by akidcalledbeast)
+    x.textAlign = 'right'; x.fillStyle = AKS.bone; x.font = `600 ${7.4 * S}px ${FONT}`; sp(1.4 * S); x.fillText(bonus ? 'BONUS TABLE' : 'GAME BY OGBE', X(490), Y(940));
+    x.fillStyle = AKS.mustard; x.fillRect(X(490) - 26 * S, Y(944), 26 * S, 1.6 * S);
+    x.font = `500 ${5.1 * S}px ${FONT}`; sp(0.8 * S); x.fillStyle = 'rgba(230,227,222,0.9)'; x.fillText('ART MADE BY', X(490), Y(962)); x.font = `600 ${5.6 * S}px ${FONT}`; x.fillText('AKIDCALLEDBEAST', X(490), Y(975));
+    x.fillStyle = 'rgba(230,227,222,0.5)'; x.font = `500 ${4.2 * S}px ${FONT}`; sp(0.6 * S); x.fillText(bonus ? '12 GOLDEN EYES · 2X' : 'V3.5 · FREE PLAY', X(490), Y(989)); sp(0);
+    // screws in the corners of both cards
+    [[64, 909], [182, 909], [64, 996], [182, 996], [378, 909], [496, 909], [378, 996], [496, 996]].forEach(([a, b]) => { x.fillStyle = '#8e9099'; x.beginPath(); x.arc(X(a), Y(b), 2.2 * S, 0, TAU); x.fill(); x.strokeStyle = AKS.ink; x.lineWidth = 0.6 * S; x.beginPath(); x.moveTo(X(a) - 1.4 * S, Y(b)); x.lineTo(X(a) + 1.4 * S, Y(b)); x.stroke(); });
+  })); }
+
+  function isArchSeg(s) { const f = (x, y) => Math.pow((x - 300) / 280, 2) + Math.pow((y - 230) / 210, 2); return s.ay <= 231 && s.by <= 231 && Math.abs(f(s.ax, s.ay) - 1) < 0.02 && Math.abs(f(s.bx, s.by) - 1) < 0.02; }
+  function slabGeo(ax, ay, bx, by, th, h, y0) { const len = Math.hypot(bx - ax, by - ay) || 0.01; const g = new THREE.BoxGeometry(len + th * 0.9, h, th); g.rotateY(-Math.atan2(by - ay, bx - ax)); g.translate((ax + bx) / 2, (y0 || 0) + h / 2, (ay + by) / 2); return g; }
+  function capsuleGeos(ax, ay, bx, by, r, h, out) { out.push(slabGeo(ax, ay, bx, by, r * 2, h)); for (const [px, py] of [[ax, ay], [bx, by]]) { const c = new THREE.CylinderGeometry(r, r, h, 12); c.translate(px, h / 2, py); out.push(c); } }
+  function roundTriPts(P, r, steps) { // the rubber band around three posts of radius r (convex hull: straight runs + arcs)
+    const area = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]), sgn = area > 0 ? -1 : 1, out = [];
+    for (let i = 0; i < 3; i++) { const a = P[(i + 2) % 3], b = P[i], c = P[(i + 1) % 3];
+      const n1 = [(b[1] - a[1]) * sgn, -(b[0] - a[0]) * sgn], n2 = [(c[1] - b[1]) * sgn, -(c[0] - b[0]) * sgn], l1 = Math.hypot(n1[0], n1[1]), l2 = Math.hypot(n2[0], n2[1]);
+      let a1 = Math.atan2(n1[1] / l1, n1[0] / l1), a2 = Math.atan2(n2[1] / l2, n2[0] / l2); let d = a2 - a1; while (d < 0) d += TAU; while (d > TAU) d -= TAU; if (d > Math.PI) { d -= TAU; }
+      for (let k = 0; k <= steps; k++) { const an = a1 + d * k / steps; out.push([b[0] + Math.cos(an) * r, b[1] + Math.sin(an) * r]); } }
+    return out;
+  }
+  // all the hardware of one table (main or Void)
+  function buildProHardware(G, name, q, grp) {
+    const def = G.tables[name].def, world = G.tables[name].world, bonus = name === 'bonus', lowQ = q === 'low';
+    const steelMat = (AAA && !lowQ) ? chromeMat(q, 0xcfd3d9) : vinyl(AKP.slate, { roughness: 0.35, metalness: 0.6 }); steelMat.userData.noPal = true;
+    const wallMat = proMat(q, bonus ? 0x2a272a : AKP.graphite, { roughness: 0.55 });
+    const trimMat = proMat(q, AKP.bone, { roughness: 0.4 });
+    const rubberMat = proMat(q, 0x141214, { roughness: 0.78 });
+    const slingPts = (def.slings || []).map(sl => sl.pts), onSling = s => slingPts.some(P => [[s.ax, s.ay], [s.bx, s.by]].every(e => P.some(p => Math.hypot(p[0] - e[0], p[1] - e[1]) < 0.6)));
+    const steel = [], walls = [], trims = [], lanes = [], rubbers = [], caps = [], posts = [];
+    for (const s of world.segs) {
+      if (s.kind === 'plunger' || s.kind === 'sling' || onSling(s)) continue;
+      if (s.kind === 'gate') { steel.push(railCylGeo(s.ax, s.ay, s.bx, s.by, 1.3, 6).translate(0, 9, 0)); for (const [px, py] of [[s.ax, s.ay], [s.bx, s.by]]) { const c = new THREE.CylinderGeometry(2, 2, 12, 8); c.translate(px, 6, py); steel.push(c); } continue; }
+      if (s.kind === 'lanepost') { capsuleGeos(s.ax, s.ay, s.bx, s.by, 3.6, 15, lanes); continue; }
+      const outer = (Math.abs(s.ax - 20) < 0.5 && Math.abs(s.bx - 20) < 0.5) || (Math.abs(s.ax - 580) < 0.5 && Math.abs(s.bx - 580) < 0.5) || isArchSeg(s);
+      if (outer) { walls.push(slabGeo(s.ax, s.ay, s.bx, s.by, 8, 30)); trims.push(slabGeo(s.ax, s.ay, s.bx, s.by, 9, 2.2, 30)); }
+      else { steel.push(slabGeo(s.ax, s.ay, s.bx, s.by, 2.6, 14)); const top = railCylGeo(s.ax, s.ay, s.bx, s.by, 1.6, 6); top.translate(0, 12.6, 0); steel.push(top); }
+    }
+    // posts: chrome post, a black rubber ring, a bone star cap; sling corners get taller posts that hold the plastic
+    const postAt = (x, y, h, rr) => { const p = new THREE.CylinderGeometry(2.4, 2.6, h, 10); p.translate(x, h / 2, y); posts.push(p); const cap = new THREE.CylinderGeometry(4.4, 4.4, 2.6, 8); cap.translate(x, h + 1.3, y); caps.push(cap);
+      if (rr) { const t = new THREE.TorusGeometry(rr, 2.3, 6, 20); t.rotateX(Math.PI / 2); t.translate(x, 9, y); rubbers.push(t); } };
+    for (const c of world.circles) if (c.kind === 'post' || c.kind === 'rubberpost') postAt(c.x, c.y, 20, c.r + 0.6);
+    // slings: rubber band around three posts, a low ink base, and a printed plastic on top (the real toy art)
+    const slingKeys = bonus ? ['floral', 'raccoon'] : ['hoodie', 'raccoon'];
+    const slingNodes = (def.slings || []).map(sl => {
+      const P = sl.pts.map(p => p.slice()), band = roundTriPts(P, 4.6, 6);
+      P.forEach(p => postAt(p[0], p[1], 27, 0));
+      const curve = new THREE.CatmullRomCurve3(band.map(p => new THREE.Vector3(p[0], 9, p[1])), true, 'centripetal'); rubbers.push(new THREE.TubeGeometry(curve, 72, 2.7, 6, true));
+      const cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cy = (P[0][1] + P[1][1] + P[2][1]) / 3;
+      const shp = (k) => { const sh = new THREE.Shape(); P.forEach((p, i) => { const q2 = [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]; i ? sh.lineTo(q2[0], -q2[1]) : sh.moveTo(q2[0], -q2[1]); }); sh.closePath(); return sh; };
+      const baseG = new THREE.ExtrudeGeometry(shp(0.92), { depth: 5, bevelEnabled: false }); baseG.rotateX(-Math.PI / 2);
+      const base = new THREE.Mesh(baseG, wallMat);
+      const pk = 1.22, top = new THREE.ShapeGeometry(shp(pk)); top.rotateX(-Math.PI / 2); top.translate(0, 29.6, 0);
+      const Q = P.map(p => [cx + (p[0] - cx) * pk, cy + (p[1] - cy) * pk]), xs = Q.map(p => p[0]), ys = Q.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const pos = top.attributes.position, uv = top.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / (x1 - x0), 1 - (pos.getZ(i) - y0) / (y1 - y0)); uv.needsUpdate = true;
+      const tri = Q.map(p => [(p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)]), map = plasticTex(sl.side, bonus, tri, slingKeys[sl.side === 'L' ? 0 : 1]);
+      const topMat = proMat(q, 0xffffff, { map, roughness: 0.28, metalness: 0, envMapIntensity: 0.6, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 });
+      const edgeG = new THREE.ExtrudeGeometry(shp(pk), { depth: 2.2, bevelEnabled: false }); edgeG.rotateX(-Math.PI / 2); edgeG.translate(0, 27.3, 0);
+      const edgeMat = proMat(q, bonus ? 0x3a3530 : 0xd8cfc2, { roughness: 0.3 });
+      const plate = new THREE.Mesh(top, topMat); plate.renderOrder = 3; plate.castShadow = q === 'high'; const edge = new THREE.Mesh(edgeG, edgeMat);
+      const g = new THREE.Group(); g.add(base, edge, plate); g.userData = { sl, topMat, pro: true }; g.name = 'slingPro'; return g;
+    });
+    const mk = (list, mat, nm, sh) => { const gg = mergeGeos(list); if (!gg) return null; const m = new THREE.Mesh(gg, mat); m.name = nm; m.castShadow = !!sh && q === 'high'; m.receiveShadow = q !== 'low'; grp.add(m); return m; };
+    mk(steel, steelMat, 'proSteel', true); mk(walls, wallMat, 'proWall'); mk(trims, trimMat, 'proWallTrim'); mk(lanes, trimMat, 'proLaneGuides', true); mk(rubbers, rubberMat, 'proRubbers', true); mk(posts, steelMat, 'proPosts', true); mk(caps, trimMat, 'proPostCaps');
+    slingNodes.forEach(n => grp.add(n));
+    // apron: two printed decks left and right of the drain (the rules card, the credits)
+    const atex = apronTex(bonus), apMat = new THREE.MeshBasicMaterial({ map: atex, toneMapped: false, color: 0xe8e6e2 }); apMat.userData.noPal = true;
+    const apBody = [], lips = [];
+    [[[58, 905], [186, 905], [240, 1000], [58, 1000]], [[502, 905], [374, 905], [320, 1000], [502, 1000]]].forEach(poly => {
+      const sh = new THREE.Shape(); poly.forEach((p, i) => i ? sh.lineTo(p[0], -p[1]) : sh.moveTo(p[0], -p[1])); sh.closePath();
+      const body = new THREE.ExtrudeGeometry(sh, { depth: 9, bevelEnabled: false }); body.rotateX(-Math.PI / 2); apBody.push(body);
+      const top = new THREE.ShapeGeometry(sh); top.rotateX(-Math.PI / 2); top.translate(0, 9.05, 0); const pos = top.attributes.position, uv = top.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - 58) / 444, 1 - (pos.getZ(i) - 900) / 100); uv.needsUpdate = true;
+      const m = new THREE.Mesh(top, apMat); m.name = 'apronPrint'; grp.add(m);
+      for (let i = 0; i < 2; i++) { const a = poly[i], b = poly[i + 1]; lips.push(slabGeo(a[0], a[1], b[0], b[1], 2.4, 2.2, 9)); }
+    });
+    mk(apBody, wallMat, 'apronBody'); mk(lips, steelMat, 'apronLip');
+    // GI bulbs + the lamp field
+    const bulbs = makeBulbs(bulbsFor(def, bonus)); grp.add(bulbs);
+    const lamps = bonus ? BP.LAMPS.bonus(G, def) : BP.LAMPS.main(G, def), lf = makeLampField(lamps, q, bonus ? 0.95 : 0.6, bonus ? 1.3 : 1.12); if (lamps.prep) lf.userData.prep = lamps.prep; grp.add(lf);
+    grp.userData.pro = { slings: slingNodes, bulbs, lf };
+  }
+  function updatePro(G, grp, dt) { const p = grp.userData.pro; if (!p) return; updateLampField(p.lf, G, dt); updateBulbs(p.bulbs, G); }
   function buildTable(G, name, q) {
     const def = G.tables[name].def, world = G.tables[name].world, bonus = name === 'bonus';
     const grp = new THREE.Group(); grp.name = name;
@@ -4118,7 +4554,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     if (!bonus) { if (!LOOK.print) grp.add(makePuddles(q)); makeInserts(grp, G, bonus); const td = makeTagDecal(q); grp.add(td); grp.userData.tag = td; }
     const railMat = (AAA && q !== 'low') ? chromeMat(q) : AK ? vinyl(AKP.bone, { roughness: 0.46 }) : new THREE.MeshStandardMaterial({ color: 0xf2f6ff, metalness: 0.9, roughness: 0.12, envMapIntensity: 2.6, emissive: 0x8ea4c0, emissiveIntensity: 0.18 });
     if (AK) railMat.userData.noPal = true;
-    if (world && world.segs) {
+    if (!PRO && world && world.segs) { // v3.5: the pro table builds standing guides / walls instead (buildProHardware)
       const geos = [];
       for (const s of world.segs) {
         if (s.kind === 'plunger') continue;
@@ -4128,7 +4564,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       const merged = mergeGeos(geos);
       if (merged) { const rm = new THREE.Mesh(merged, railMat); rm.castShadow = q === 'high'; rm.receiveShadow = true; grp.add(rm); }
     }
-    if (world && world.circles) {
+    if (!PRO && world && world.circles) {
       for (const c of world.circles) {
         if (c.kind === 'bumper' || c.kind === 'char' || c.kind === 'core') continue;
         const p = new THREE.Mesh(new THREE.CylinderGeometry(c.r, c.r, 10, 10), AK ? vinyl(AKP.ink, { roughness: 0.5 }) : plastic(0xddd6c8, 0x111111));
@@ -4138,7 +4574,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const bumps = [];
     for (const b of def.bumpers) { const m = makeBumper(b, q, bonus); bumps.push(m); grp.add(m); }
     grp.userData.bumps = bumps;
-    grp.userData.slings = (def.slings || []).map(sl => { const m = makeSling(sl, bonus); grp.add(m); return m; });
+    if (PRO) buildProHardware(G, name, q, grp);
+    grp.userData.slings = PRO ? grp.userData.pro.slings : (def.slings || []).map(sl => { const m = makeSling(sl, bonus); grp.add(m); return m; });
     if (def.core) {
       const core = makeEyeGroup(def.core.r + 2, true); core.position.set(def.core.x, def.core.r + 2, def.core.y); grp.add(core); grp.userData.core = core;
     }
@@ -4159,17 +4596,18 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     grp.userData.chars = chars;
     // v3.0: the new BEAST standee (decorative, same small toy build as the four, not part of the chars / Beast Wake-Up list)
-    grp.userData.standees = bonus ? [] : (def.standees || []).map(c => { const im = BP.R && BP.R.imgs && BP.R.imgs[c.key]; if (!im) return null; const s = makeChar(Object.assign({}, c, { idx: 1 }), im); s.userData.c = c; grp.add(s); return s; }).filter(Boolean);
+    grp.userData.standees = bonus ? [] : (def.standees || []).map(c => { const im = BP.R && BP.R.imgs && BP.R.imgs[c.key]; if (!im) return null; const s = makeChar(Object.assign({}, c, { idx: 1 }), im); s.userData.c = c; if (PRO) s.userData.baseY = (s.userData.baseY || 0) + 9; grp.add(s); return s; }).filter(Boolean); // v3.5: he stands on the apron
     if (!bonus) {
       const be = makeEyeDome(); grp.add(be); grp.userData.bigEye = be;
       const moon = makeMoon(); moon.visible = false; grp.add(moon); grp.userData.moon = moon;
     }
     // drop targets
     if (def.drops) {
-      grp.userData.drops = def.drops.map(dp => {
+      grp.userData.drops = def.drops.map((dp, di) => {
         const body = new THREE.Mesh(new THREE.BoxGeometry(22, 28, 5), AK ? vinyl(AKP.bone) : plastic(0x00c8ff, 0x00a0c8));
         if (!AK) body.material.emissiveIntensity = 0.45;
         const face = new THREE.Mesh(new THREE.PlaneGeometry(18, 22), AK ? vinyl(AKP.denim, { roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: 0x0a1020, emissive: 0x00c8ff, emissiveIntensity: 0.35, roughness: 0.3 }));
+        if (PRO) { face.material = vinyl(0xffffff, { map: dropTex(di), roughness: 0.42 }); face.geometry.dispose(); face.geometry = new THREE.PlaneGeometry(21, 27); body.material.color.setHex(AKP.ink); }
         if (AK) { body.material.userData.noPal = true; face.material.userData.noPal = true; }
         face.position.z = 2.7;
         const m = new THREE.Group(); m.add(body, face);
@@ -4381,8 +4819,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       m.scale.set(1 + flash * 0.08, sq, 1 + flash * 0.08);
       const cap = m.userData.cap;
       if (cap && cap.material) cap.material.emissiveIntensity = m.userData.ak ? flash * 0.22 + beat * 0.15 : 0.2 + flash * 1.2 + beat * 1.6;
+      if (m.userData.capLamp) m.userData.capLamp.emissiveIntensity = (G.tilted ? 0.05 : 0.3) + Math.min(1, flash * 1.2 + beat * 0.4) * (AAA ? HOT() : 1) * 0.85;
     }
-    for (const sm of grp.userData.slings || []) { const f = (sm.userData.sl.seg && sm.userData.sl.seg.flash) || 0; sm.userData.topMat.color.setScalar(1 + f * (AK ? 0.25 : 1.4)); }
+    for (const sm of grp.userData.slings || []) { const f = (sm.userData.sl.seg && sm.userData.sl.seg.flash) || 0; if (sm.userData.pro) { sm.userData.topMat.emissiveIntensity = 0.16 + Math.min(1, f * 1.3) * 0.5; continue; } sm.userData.topMat.color.setScalar(1 + f * (AK ? 0.25 : 1.4)); }
   }
 
   function updateChars(G, grp, dt) {
@@ -4948,6 +5387,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     updateBigEye(G, grp);
     updateDrops(grp);
     updateInserts(G, grp);
+    updatePro(G, grp, dt);
     updateTag(G, grp);
     updateEq(G, dt);
     updateRain(G, dt);
