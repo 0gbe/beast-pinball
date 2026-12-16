@@ -401,6 +401,10 @@ window.BEAST_ASSETS = {
   // -1 = floor light only), col, halo (floor light size), fn(G, t, X) -> 0..1 }. Colours are soft lamp tints of the AKCB palette (no neon).
   const TAU = Math.PI * 2, BE = { x: 280, y: 651 };
   const LC = { warm: 0xffe4bd, bone: 0xf3e9d6, mustard: 0xe6c272, camel: 0xdcb894, brick: 0xd98a76, denim: 0x9fb0e0, olive: 0xbccb94, gold: 0xf4d07e };
+  // v3.6 VICE (NB-26): the GTA 6 / Vice City sunset palette for every lamp, insert and GI bulb (rich but never highlighter: bright tints stay
+  // under 0.65 saturation). ?v35=1 keeps the v3.5 AKCB tints, ?pro=0 the v3.4 table.
+  BP.VICE = (() => { try { const u = new URLSearchParams(location.search), st = u.get('style'); return st !== 'classic' && st !== 'v25' && u.get('akcb') !== '0' && u.get('pro') !== '0' && u.get('v35') !== '1'; } catch (e) { return true; } })();
+  if (BP.VICE) Object.assign(LC, { warm: 0xffc9a6, bone: 0xfbe3da, mustard: 0xf6c56c, camel: 0xf49a6c, brick: 0xee6fa4, denim: 0x6ad3dc, olive: 0xb59cf0, gold: 0xffd37c });
   const wave = (t, i, n, sp) => { const p = ((t * sp - i) % n + n) % n; return p < 1 ? 1 - p * 0.5 : 0; }; // chase: one lamp of n lit, travelling forward
   const glint = (t, ph, per) => { const p = ((t - ph) % per + per) % per; return p < 0.35 ? Math.sin(p / 0.35 * Math.PI) : 0; };
   // the lamp layout of the main table (all lamps on the floor; positions clear of every shot, post and toy)
@@ -410,7 +414,7 @@ window.BEAST_ASSETS = {
     // ramp + orbit chevrons (point up at the shot), they chase when the shot is lit, an idle glint runs up them now and then
     [['L', 150, LC.denim], ['R', 410, LC.brick]].forEach(([side, x, col], si) => [616, 594, 572].forEach((y, i) => add({ x, y, s: 19, sh: 2, col, halo: 34,
       fn: (G, t, X) => (G.rampLit && G.rampLit(side)) ? wave(t, i, 3, 9) : X.attract ? wave(t, i + si, 3, 6) : glint(t - i * 0.09, si * 1.7, 4.2) * 0.55 })));
-    [[46, LC.mustard, () => G.mission && G.mission.key === 'spin'], [515, LC.mustard, () => false]].forEach(([x, col, on], si) => [446, 422, 398].forEach((y, i) => add({ x, y, s: 17, sh: 2, col, halo: 30,
+    [[46, LC.mustard, () => G.mission && G.mission.key === 'spin'], [515, BP.VICE ? LC.olive : LC.mustard, () => false]].forEach(([x, col, on], si) => [446, 422, 398].forEach((y, i) => add({ x, y, s: 17, sh: 2, col, halo: 30,
       fn: (G, t, X) => on() ? wave(t, i, 3, 9) : X.attract ? wave(t, i + si, 3, 5) : glint(t - i * 0.09, 0.8 + si * 2.1, 5.1) * 0.5 })));
     // top lanes: a small lamp under each E-Y-E lane
     [220, 280, 340].forEach((x, i) => add({ x, y: 150, s: 9, sh: 4, col: LC.gold, halo: 22, fn: (G, t, X) => lit(G.lanesLit && G.lanesLit[i], X, i, 3) }));
@@ -446,22 +450,22 @@ window.BEAST_ASSETS = {
     const L = [], add = o => { L.push(Object.assign({ h: 0.75, rot: 0, sh: 0 }, o)); return o; }, cx = 280, cy = 330;
     const burst = X => X.burst || 0;
     for (let i = 0, N = 32; i < N; i++) { const a = i / N * TAU, x = cx + Math.cos(a) * 158, y = cy + Math.sin(a) * 152;
-      add({ x, y, s: 8, sh: 4, col: i % 4 === 0 ? LC.bone : LC.gold, halo: 22, fn: (G, t, X) => Math.max(burst(X), 0.12 + 0.88 * Math.max(wave(t, i, 8, 14), wave(t, i + 4, 8, 14) * 0.6)) }); }
+      add({ x, y, s: 8, sh: 4, col: i % 4 === 0 ? LC.bone : (BP.VICE && i % 2) ? LC.brick : LC.gold, halo: 22, fn: (G, t, X) => Math.max(burst(X), 0.12 + 0.88 * Math.max(wave(t, i, 8, 14), wave(t, i + 4, 8, 14) * 0.6)) }); }
     for (let i = 0, N = 20; i < N; i++) { const a = i / N * TAU, x = cx + Math.cos(a) * 72, y = cy + Math.sin(a) * 70;
-      add({ x, y, s: 7, sh: 4, col: LC.camel, halo: 18, fn: (G, t, X) => Math.max(burst(X), 0.15 + 0.85 * wave(-t, i, 5, 9)) }); }
-    [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 7 / 6, Math.PI * 11 / 6].forEach((a, si) => [86, 100, 114, 128].forEach((r, i) => add({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.95, s: 12, sh: 2, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), col: LC.mustard, halo: 22,
+      add({ x, y, s: 7, sh: 4, col: BP.VICE ? LC.denim : LC.camel, halo: 18, fn: (G, t, X) => Math.max(burst(X), 0.15 + 0.85 * wave(-t, i, 5, 9)) }); }
+    [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 7 / 6, Math.PI * 11 / 6].forEach((a, si) => [86, 100, 114, 128].forEach((r, i) => add({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.95, s: 12, sh: 2, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), col: BP.VICE ? LC.olive : LC.mustard, halo: 22,
       fn: (G, t, X) => Math.max(burst(X), wave(t, i, 4, 7) * 0.95 + 0.06) })));
     (def.eyes || []).forEach(e => { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; add({ x: e.x + Math.cos(a) * 21, y: e.y + Math.sin(a) * 21, s: 5.5, sh: 4, col: e.super ? LC.bone : LC.gold, halo: 13,
       fn: (G, t) => e.alive ? 0.35 + 0.65 * wave(t + e.i * 0.13, i, 6, e.super ? 14 : 8) : 0.03 }); }
       add({ x: e.x, y: e.y, sh: -1, s: 0, col: LC.gold, halo: 70, fn: () => e.alive ? 0.4 : 0 }); });
-    [40, 520].forEach((x, si) => { for (let i = 0; i < 11; i++) add({ x, y: 640 - i * 24, s: 7, sh: 4, col: LC.warm, halo: 18, fn: (G, t, X) => Math.max(burst(X) * 0.7, 0.1 + 0.9 * wave(t, i, 11, 16)) }); });
+    [40, 520].forEach((x, si) => { for (let i = 0; i < 11; i++) add({ x, y: 640 - i * 24, s: 7, sh: 4, col: BP.VICE ? (i % 2 ? LC.denim : LC.brick) : LC.warm, halo: 18, fn: (G, t, X) => Math.max(burst(X) * 0.7, 0.1 + 0.9 * wave(t, i, 11, 16)) }); });
     [660, 635, 610, 585, 560].forEach((y, i) => add({ x: 280, y, s: 18, sh: 2, col: LC.gold, halo: 30, fn: (G, t) => 0.1 + 0.9 * wave(t, i, 5, 8) }));
     [77, 483].forEach((x, si) => [740, 715].forEach((y, i) => add({ x, y, s: 14, sh: 2, col: LC.camel, halo: 24, fn: (G, t) => 0.1 + 0.9 * wave(t, i + si, 2, 5) })));
     for (const m of [1, -1]) for (let i = 0; i < 7; i++) { const t0 = i / 6, X0 = 122, Y0 = 700, X1 = 176, Y1 = 560, xx = X0 + (X1 - X0) * t0; // two lamp arrays sweeping up toward the centre
       add({ x: m === 1 ? xx : 560 - xx, y: Y0 + (Y1 - Y0) * t0, s: 7, sh: 4, col: i % 2 ? LC.camel : LC.gold, halo: 18, fn: (G, t, X) => Math.max(burst(X) * 0.8, 0.08 + 0.92 * wave(t, i, 7, 11)) }); }
     for (let i = 0; i < 19; i++) add({ x: 190 + i * 10, y: 776, s: 7, sh: 4, col: i < 5 ? LC.brick : LC.bone, halo: 0, fn: (G, t) => { const left = Math.ceil(G.bonusLeft || 0); if (G.tableName !== 'bonus') return 0.3; return i < left ? (left <= 5 ? (Math.floor(t * 4) % 2 ? 1 : 0.25) : 0.95) : 0.04; } });
-    add({ x: cx, y: cy, sh: -1, s: 0, col: LC.gold, halo: 330, fn: (G, t, X) => 0.32 + 0.16 * Math.sin(t * 3) + burst(X) * 0.4 });
-    (def.bumpers || []).forEach(b => add({ x: b.x, y: b.y + 5, sh: -1, s: 0, col: LC.warm, halo: 100, fn: () => 0.3 + Math.min(1, (b.flash || 0) * 1.4) * 0.7 }));
+    add({ x: cx, y: cy, sh: -1, s: 0, col: BP.VICE ? LC.brick : LC.gold, halo: 330, fn: (G, t, X) => 0.32 + 0.16 * Math.sin(t * 3) + burst(X) * 0.4 });
+    (def.bumpers || []).forEach(b => add({ x: b.x, y: b.y + 5, sh: -1, s: 0, col: BP.VICE ? LC.olive : LC.warm, halo: 100, fn: () => 0.3 + Math.min(1, (b.flash || 0) * 1.4) * 0.7 }));
     (def.slings || []).forEach(sl => { const [A, B, C] = sl.pts; add({ x: (A[0] + B[0] + C[0]) / 3 + (sl.side === 'L' ? 18 : -18), y: (A[1] + B[1] + C[1]) / 3 - 6, sh: -1, s: 0, col: LC.gold, halo: 110, fn: () => 0.35 + Math.min(1, ((sl.seg && sl.seg.flash) || 0) * 1.5) * 0.65 }); });
     L.voidShow = true; // the Void keeps its floor light on medium too (no ramps / toys there, plenty of headroom)
     L.prep = (G, t, X) => { const alive = (def.eyes || []).reduce((n, e) => n + (e.alive ? 1 : 0), 0); if (X.alive !== undefined && alive < X.alive) X.burstAt = t; X.alive = alive; X.burst = X.burstAt !== undefined ? Math.max(0, 1 - (t - X.burstAt) / 0.5) : 0; };
@@ -1305,6 +1309,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const R = { canvas: null, ctx: null, s: 1, ox: 0, oy: 0, dpr: 1, bg: {}, fg: {}, spr: {}, imgs: {}, dotMask: null, shake: 0, particles: [], popups: [], flashes: [],
     fx: { cyan: 0, lime: 0, mag: 0 }, prev: {} };
   const NEON = { mag: '#FF1F8E', lime: '#D4FF00', cyan: '#00C8FF', violet: '#A64DFF', gold: '#FFD23A' };
+  // v3.6 VICE: the Old School trims, pads, bumpers and ramps take the GTA 6 sunset palette (rose, sunset orange, aqua, dusky violet, gold) instead of highlighter neon
+  try { if (BP.VICE && new URLSearchParams(location.search).get('pro') !== '0') Object.assign(NEON, { mag: '#E2588E', lime: '#EE9A52', cyan: '#3CBCC6', violet: '#9468E0', gold: '#F0BE62' }); } catch (e) {}
   const CHAR_NEON = [NEON.mag, NEON.lime, NEON.cyan, NEON.violet]; // HYPNO, BRIM, HOOD, RACC pickup pads
 
   function loadImages(list) {
@@ -1760,6 +1766,23 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function lampSet(G, which) { const def = G.tables[which].def; let st = R.lamp2d && R.lamp2d[which];
     if (!st || st.def !== def) { const L = which === 'bonus' ? BP.LAMPS.bonus(G, def) : BP.LAMPS.main(G, def); st = (R.lamp2d = R.lamp2d || {})[which] = { def, L, K: new Float32Array(L.length), X: {} }; }
     return st; }
+  const VICE2 = () => PRO2 && !!BP.VICE;
+  function viceGrade2D(ctx, bonus) { // recolour the art toward the sunset palette (hue/sat from a sky gradient, luminance kept), deepen the shadows,
+    // add the sun / moon glow, water band and palm silhouettes. Everything inside the table clip.
+    ctx.save();
+    const g = ctx.createLinearGradient(0, 0, 0, 1000);
+    if (bonus) { g.addColorStop(0, '#1d1650'); g.addColorStop(0.35, '#3a2270'); g.addColorStop(0.6, '#8a3480'); g.addColorStop(0.72, '#2a8090'); g.addColorStop(1, '#0d3a4a'); }
+    else { g.addColorStop(0, '#221a5a'); g.addColorStop(0.28, '#4a2a78'); g.addColorStop(0.45, '#a83a78'); g.addColorStop(0.6, '#e0685e'); g.addColorStop(0.7, '#eea452'); g.addColorStop(0.76, '#2b8f9a'); g.addColorStop(0.86, '#145a6a'); g.addColorStop(1, '#1a1530'); }
+    ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = 0.62; ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 1000);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, 600, 1000);
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.28; ctx.fillStyle = bonus ? '#2a1d58' : '#3a2360'; ctx.fillRect(0, 0, 600, 1000);
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1;
+    const sx = bonus ? 470 : 280, sy = bonus ? 120 : 651, sr = bonus ? 140 : 300, sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    if (bonus) { sg.addColorStop(0, 'rgba(230,220,240,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); } else { sg.addColorStop(0, 'rgba(240,180,100,0.32)'); sg.addColorStop(0.5, 'rgba(212,87,111,0.14)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); }
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, 600, 1000);
+    ctx.globalCompositeOperation = 'source-over';
+    if (BP.vicePalm) { BP.vicePalm(ctx, 1, 4, 1000, 50, 470, 30, 220, '#0b0618', 0.7); BP.vicePalm(ctx, 1, 556, 1000, 512, 500, -26, 200, '#0b0618', 0.7); }
+    ctx.restore(); }
   function proBg2D(ctx, sc, G, which) { // painted once: unlit sockets, sling rubbers, GI bulbs + warm pools
     const bonus = which === 'bonus', st = lampSet(G, which), def = G.tables[which].def;
     for (const sl of def.slings || []) { const [A, B, C] = sl.pts; ctx.save(); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(C[0], C[1]); ctx.closePath();
@@ -1768,7 +1791,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     for (const l of st.L) if (l.sh !== -1) { ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(-(l.rot || 0)); const s = lampSprite(l, false); ctx.drawImage(s.c, -s.ox, -s.oy, s.w, s.h); ctx.restore(); }
     const bulbs = []; for (let y = 262; y <= 1000; y += 46) bulbs.push([24, y]); for (let y = 318; y <= 960; y += 46) bulbs.push([537, y]);
     for (let i = 1; i < 24; i++) { const a = Math.PI + Math.PI * i / 24; bulbs.push([300 + Math.cos(a) * 274, 230 + Math.sin(a) * 204]); }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const pool = glow(bonus ? '#f4d07e' : '#ffe4bd', 48, 1);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const pool = glow(VICE2() ? (bonus ? '#d8a0f0' : '#ffc9a6') : bonus ? '#f4d07e' : '#ffe4bd', 48, 1);
     for (const [bx, by] of bulbs) { ctx.globalAlpha = bonus ? 0.13 : 0.1; blit(ctx, pool, bx, by, 0.9); } ctx.restore();
     for (const [bx, by] of bulbs) { const g = ctx.createRadialGradient(bx - 0.6, by - 0.6, 0, bx, by, 2.8); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#ffe9c6'); g.addColorStop(1, 'rgba(255,214,150,0.4)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, TAU); ctx.fill(); }
   }
@@ -1790,10 +1813,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     cabinet(ctx, sc, bonus);
     ctx.save(); tablePath(ctx); ctx.clip();
     if (!bonus) mainFloor(ctx, sc, G, def); else voidFloor(ctx, sc, def);
+    if (VICE2()) viceGrade2D(ctx, bonus); // v3.6: the Old School art regraded into the GTA 6 / Vice City sunset palette (painted once)
     if (bonus) for (const b of def.bumpers) { reflect(ctx, b.x, b.y + 30, 22, 40, bumperCol(b, true), 0.4); }
     ctx.restore();
     // neon trim around the playfield edge
-    ctx.save(); tablePath(ctx); ctx.shadowColor = bonus ? NEON.violet : NEON.cyan; ctx.shadowBlur = 12 * sc; ctx.strokeStyle = rgba(bonus ? NEON.violet : NEON.cyan, 0.55); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    const trim = VICE2() ? (bonus ? '#b48ae8' : '#ec8a96') : bonus ? NEON.violet : NEON.cyan; ctx.save(); tablePath(ctx); ctx.shadowColor = trim; ctx.shadowBlur = 12 * sc; ctx.strokeStyle = rgba(trim, 0.55); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     apron(ctx, sc, bonus);
     // grounded 3D drop shadows: ramps, rails, slings, bumpers, posts
     if (!bonus) for (const rp of def.ramps) rampShadow(ctx, sc, rp);
@@ -2569,6 +2593,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   const AKS = { studio: '#cacbd0', mist: '#dcdde1', putty: '#c4bdba', stone: '#afa8a5', bone: '#e6e3de', ink: '#1c1a1d', graphite: '#423f42', cocoa: '#47291f',
     cinnamon: '#7d5846', camel: '#a88e78', olive: '#4b5840', brick: '#99323d', denim: '#262f5d', mustard: '#ad903f', slate: '#8e9099' };
   const PRO = AK && QP.get('pro') !== '0'; // v3.5 pro table (NB-25); ?pro=0 = the v3.4 table
+  const VICE = PRO && QP.get('v35') !== '1'; // v3.6 GTA 6 / Vice City palette (NB-26); ?v35=1 = the v3.5 look, ?pro=0 = v3.4
+  const PS = VICE ? Object.assign({}, AKS, { bone: '#f4e4d2', ink: '#110d22', graphite: '#2a2040', brick: '#c84a74', mustard: '#e2aa58', denim: '#2b8e9a', camel: '#e08560', olive: '#6a4f9a' }) : AKS; // v3.6 pro-part paint
   function vinyl(col, o) { // matte-satin designer-vinyl plastic, like the toys' gloves, boots and masks
     return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.5, metalness: 0, envMapIntensity: 0.55 }, o || {})); }
   const _hsl = {};
@@ -2966,7 +2992,8 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   }
   // v3.4: the playfield print is painted at 2456x4093 ("4K", the long side, inside a 4096 texture limit) on desktop high and 1440x2400 on phones / med / low.
   // A GPU that can't hold 4096 textures (or ?pf4k=0) falls back to 2048.
-  function pfWidth(q) { const W = (QSET[q] || QSET.med).pfW || 1440; let mx = 4096; try { mx = renderer.capabilities.maxTextureSize || 4096; } catch (e) {}
+  function pfWidth(q) { const W = VICE && q === 'med' ? 2048 : (QSET[q] || QSET.med).pfW || 1440; // v3.6: medium (phones) paints the print at 2048x3413
+    let mx = 4096; try { mx = renderer.capabilities.maxTextureSize || 4096; } catch (e) {}
     return (W > 2048 && (mx < 4096 || QP.get('pf4k') === '0')) ? 2048 : W; }
   function paintPrint(name, q) {
     const key = name + ':' + (q === 'high' ? 'h' : 'm') + (AAA ? ':' + pfWidth(q) : ''); // v3.4: the width rides as a 3rd field so needFigure's repaint still reads h/m if (printCache[key]) return printCache[key];
@@ -2978,7 +3005,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const imgs = (BP.R && BP.R.imgs) || {}, W = AAA ? pfWidth(q) : q === 'high' ? (AK ? 2048 : 1200) : (AK ? 1440 : 720), H = Math.round(W * 1000 / 600), S = W / 600;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     if (AAA) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; } // v3.4: the painted art is resampled with the best filter at 4K
-    if (AK) { if (PRO) paintProField(name, x, W, H, S, imgs); else paintAkcbField(name, x, W, H, S, imgs); return c; }
+    if (AK) { if (VICE) paintViceField(name, x, W, H, S, imgs); else if (PRO) paintProField(name, x, W, H, S, imgs); else paintAkcbField(name, x, W, H, S, imgs); return c; }
     const INK = '#121a2a', INK2 = '#1b2640', AMBER = '#d8a25a', OLIVE = '#8c9668', BONE = '#ece6da';
     if (name === 'bonus') { // The Void: the original art as a cool ink duotone with amber highlights
       const im = imgs.pfvoid; x.fillStyle = INK; x.fillRect(0, 0, W, H);
@@ -3114,6 +3141,182 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       if (big) { text(String(y / 100).padStart(2, '0'), 38, y, 3.6, 'rgba(28,26,29,0.5)', { ls: 0.2, w: 500 }); } }
     paperGrain(x, W, H, 0.04);
   }
+  // v3.6 VICE print (NB-26): the GTA 6 / Vice City key-art palette as a painted sunset scene. Indigo night sky -> dusky purple -> magenta ->
+  // coral -> gold at the horizon, the eye as the setting sun, an art-deco skyline and palm silhouettes, teal water with sun glitter, and
+  // the flipper zone as dark wet asphalt with long coloured reflections. Every shot, lane and label of the v3.5 pro layout stays where it
+  // was, re-inked in cream / gold / chrome. The camo BEAST stays the real sprite (a duotone print layer). Painted once into a canvas.
+  const VC = { night: '#0e0b24', indigo: '#1f1846', violet: '#3b2463', plum: '#6a2a6c', magenta: '#b23a72', rose: '#d4576f', coral: '#e57a5f', orange: '#eb9658', gold: '#efbd66',
+    cream: '#f6e7d4', teal: '#1f7f8c', aqua: '#58c2c4', deep: '#0a3140', asphalt: '#0d0c14', chrome: '#d9d6e0' };
+  function vRng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  function vPalm(x, S, bx, by, tx, ty, lean, size, col, a) { // a palm silhouette: tapered curved trunk with ring marks, a crown of arched fronds
+    x.save(); x.globalAlpha = a; x.fillStyle = col; x.strokeStyle = col; const cx = bx + lean, cy = (by + ty) / 2, segs = 22;
+    const P = t => { const u = 1 - t; return [u * u * bx + 2 * u * t * cx + t * t * tx, u * u * by + 2 * u * t * cy + t * t * ty]; };
+    x.beginPath(); for (let i = 0; i <= segs; i++) { const t = i / segs, [px, py] = P(t), w = (size * 0.075) * (1 - t * 0.45); if (!i) x.moveTo((px - w) * S, py * S); else x.lineTo((px - w) * S, py * S); }
+    for (let i = segs; i >= 0; i--) { const t = i / segs, [px, py] = P(t), w = (size * 0.075) * (1 - t * 0.45); x.lineTo((px + w) * S, py * S); } x.closePath(); x.fill();
+    x.lineWidth = 0.6 * S; x.globalAlpha = a * 0.35; x.strokeStyle = 'rgba(255,190,150,0.5)'; for (let i = 2; i < segs; i += 2) { const t = i / segs, [px, py] = P(t), w = (size * 0.075) * (1 - t * 0.45); x.beginPath(); x.moveTo((px - w) * S, py * S); x.lineTo((px + w) * S, (py - 1.5) * S); x.stroke(); }
+    x.globalAlpha = a; x.strokeStyle = col; const fr = [-2.75, -2.35, -1.95, -1.55, -1.2, -0.85, -0.45, -0.05, 0.3, -3.1, -1.4];
+    fr.forEach((ang, i) => { const L = size * (0.42 + (i % 3) * 0.07), ex = tx + Math.cos(ang) * L, ey = ty + Math.sin(ang) * L * 0.55 + L * 0.42 * Math.abs(Math.cos(ang)), mx = tx + Math.cos(ang) * L * 0.5, my = ty + Math.sin(ang) * L * 0.5 - L * 0.12;
+      x.beginPath(); x.lineCap = 'round'; x.lineWidth = size * 0.022 * S; x.moveTo(tx * S, ty * S); x.quadraticCurveTo(mx * S, my * S, ex * S, ey * S); x.stroke();
+      for (let k = 1; k <= 13; k++) { const t = k / 14, u = 1 - t, qx = u * u * tx + 2 * u * t * mx + t * t * ex, qy = u * u * ty + 2 * u * t * my + t * t * ey, ll = size * 0.13 * Math.sin(Math.PI * (0.2 + t * 0.8)), dx = ex - tx, dy = ey - ty, d = Math.hypot(dx, dy) || 1;
+        for (const sgn of [1, -1]) { x.beginPath(); x.lineWidth = size * 0.011 * S; x.moveTo(qx * S, qy * S); x.lineTo((qx + (-dy / d * sgn * 0.8 + dx / d * 0.35) * ll) * S, (qy + (dx / d * sgn * 0.8 + dy / d * 0.35 + 0.5) * ll) * S); x.stroke(); } } });
+    x.beginPath(); x.arc(tx * S, ty * S, size * 0.045 * S, 0, TAU); x.fill(); x.restore(); }
+  function vCloud(x, S, r, cx, cy, w, h, top, bot, a) { // a soft painterly cloud bank: overlapping puffs lit from below (sunset under-light)
+    for (let i = 0; i < 26; i++) { const px = cx + (r() - 0.5) * w, py = cy + (r() - 0.5) * h * 0.6, rr = (0.18 + r() * 0.32) * h * 1.4;
+      const g = x.createRadialGradient(px * S, (py + rr * 0.35) * S, 0, px * S, py * S, rr * S); g.addColorStop(0, bot); g.addColorStop(0.45, top); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.save(); x.globalAlpha = a * (0.35 + r() * 0.5); x.fillStyle = g; x.beginPath(); x.ellipse(px * S, py * S, rr * 1.9 * S, rr * 0.62 * S, 0, 0, TAU); x.fill(); x.restore(); } }
+  function vSkyline(x, S, r, x0, x1, base, maxH, col, win) { // art-deco towers with stepped crowns, a few warm windows
+    let px = x0; x.save(); while (px < x1) { const w = 9 + r() * 18, h = maxH * (0.25 + r() * 0.75); x.fillStyle = col; x.fillRect(px * S, (base - h) * S, w * S, h * S);
+      if (r() < 0.55) { x.fillRect((px + w * 0.2) * S, (base - h - 6) * S, w * 0.6 * S, 6 * S); x.fillRect((px + w * 0.38) * S, (base - h - 12) * S, w * 0.24 * S, 6 * S); }
+      if (r() < 0.3) x.fillRect((px + w / 2 - 0.4) * S, (base - h - 24) * S, 0.8 * S, 14 * S);
+      for (let wy = base - h + 5; wy < base - 3; wy += 4.5) for (let wx = px + 2; wx < px + w - 2; wx += 3.5) if (r() < win) { x.fillStyle = r() < 0.5 ? 'rgba(239,189,102,0.75)' : 'rgba(246,190,200,0.6)'; x.fillRect(wx * S, wy * S, 1.3 * S, 1.6 * S); }
+      px += w + r() * 4; } x.restore(); }
+  function vGlitter(x, S, r, cx, y0, y1, spread, n, cols) { // sun / moon glitter on water: short horizontal strokes, wider and sparser toward the viewer
+    x.save(); x.lineCap = 'round'; for (let i = 0; i < n; i++) { const t = r(), y = y0 + (y1 - y0) * t, sp = spread * (0.35 + t * 0.9), px = cx + (r() - 0.5) * 2 * sp * Math.pow(r(), 0.6), l = (2 + r() * 9) * (0.5 + t);
+      x.globalAlpha = (0.25 + r() * 0.55) * (1 - Math.abs(px - cx) / (sp * 1.2)); x.strokeStyle = cols[(r() * cols.length) | 0]; x.lineWidth = (0.6 + r() * 1.1) * S; x.beginPath(); x.moveTo((px - l / 2) * S, y * S); x.lineTo((px + l / 2) * S, y * S); x.stroke(); } x.restore(); }
+  function vNoise(x, W, H, amt, seed) { // fine photographic grain + asphalt aggregate
+    const t = document.createElement('canvas'); t.width = t.height = 256; const tx = t.getContext('2d'), d = tx.createImageData(256, 256), r = vRng(seed);
+    for (let i = 0; i < d.data.length; i += 4) { const v = r() < 0.5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = r() * 255 * amt; }
+    tx.putImageData(d, 0, 0); x.save(); x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, W, H); x.restore(); }
+  BP.vicePalm = vPalm; // Old School (render.js) paints the same palms
+  function paintViceField(name, x, W, H, S, imgs) {
+    const sans = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; }, r = vRng(name === 'bonus' ? 4242 : 1986);
+    const disc = (cx, cy, rr, col, a) => { x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(cx * S, cy * S, rr * S, 0, TAU); x.fill(); x.restore(); };
+    const ring = (cx, cy, rr, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; if (dash) x.setLineDash(dash.map(v => v * S)); x.beginPath(); x.arc(cx * S, cy * S, rr * S, 0, TAU); x.stroke(); x.restore(); };
+    const ell = (cx, cy, rx, ry, col, w, dash) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; if (dash) x.setLineDash(dash.map(v => v * S)); x.beginPath(); x.ellipse(cx * S, cy * S, rx * S, ry * S, 0, 0, TAU); x.stroke(); x.restore(); };
+    const lane = (x0, y0, x1, y1, w, col, edge) => { x.save(); x.lineCap = 'round'; x.strokeStyle = col; x.lineWidth = w * S; x.beginPath(); x.moveTo(x0 * S, y0 * S); x.lineTo(x1 * S, y1 * S); x.stroke();
+      if (edge) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), nx = -dy / l * (w / 2 + 3), ny = dx / l * (w / 2 + 3); x.strokeStyle = edge; x.lineWidth = 1 * S; for (const k of [1, -1]) { x.beginPath(); x.moveTo((x0 + nx * k) * S, (y0 + ny * k) * S); x.lineTo((x1 + nx * k) * S, (y1 + ny * k) * S); x.stroke(); } } x.restore(); };
+    const text = (s, tx, ty, px, col, o) => { o = o || {}; x.save(); x.translate(tx * S, ty * S); if (o.rot) x.rotate(o.rot); x.textAlign = o.align || 'center'; x.textBaseline = 'middle'; x.font = `${o.w || 600} ${px * S}px ${sans}`; sp((o.ls == null ? 0.18 : o.ls) * px * S);
+      if (o.shadow) { x.fillStyle = o.shadow; x.fillText(s, 0.35 * S, 0.6 * S); } x.fillStyle = col; x.fillText(s, 0, 0); sp(0); x.restore(); };
+    const ticksArc = (cx, cy, r0, r1, n, col, w) => { x.save(); x.strokeStyle = col; x.lineWidth = w * S; for (let i = 0; i < n; i++) { const a = TAU * i / n; x.beginPath(); x.moveTo((cx + Math.cos(a) * r0) * S, (cy + Math.sin(a) * r0) * S); x.lineTo((cx + Math.cos(a) * r1) * S, (cy + Math.sin(a) * r1) * S); x.stroke(); } x.restore(); };
+    const vgrad = (stops, y0, y1) => { const g = x.createLinearGradient(0, y0 * S, 0, y1 * S); stops.forEach(([t, c]) => g.addColorStop(t, c)); return g; };
+    const glow = (cx, cy, rr, stops, a) => { const g = x.createRadialGradient(cx * S, cy * S, 0, cx * S, cy * S, rr * S); stops.forEach(([t, c]) => g.addColorStop(t, c)); x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = g; x.fillRect((cx - rr) * S, (cy - rr) * S, rr * 2 * S, rr * 2 * S); x.restore(); };
+    const stars = (n, y1) => { for (let i = 0; i < n; i++) { const sx = r() * 540, sy = r() * y1, a = (0.25 + r() * 0.6) * (1 - sy / y1 * 0.7); disc(sx, sy, 0.35 + r() * 0.75, i % 7 ? VC.cream : '#bfe8ea', a); } };
+    const C = 'rgba(246,231,212,', GLD = 'rgba(239,189,102,', DK = 'rgba(10,8,24,';
+    if (name === 'bonus') {
+      // ---- The Void: the same coast at night. Indigo sky, a violet / magenta glow behind the rings, a moon on teal water, palms ----
+      const HZ = 640;
+      x.fillStyle = vgrad([[0, '#151036'], [0.3, '#22184c'], [0.58, '#3a2266'], [0.78, '#6a2a78'], [0.92, '#a83c7c'], [1, '#d0647a']], 0, HZ); x.fillRect(0, 0, W, HZ * S);
+      x.fillStyle = vgrad([[0, '#2a7480'], [0.2, '#145466'], [0.6, '#0b3344'], [1, '#06121c']], HZ, 1000); x.fillRect(0, HZ * S, W, H - HZ * S);
+      stars(260, HZ - 60);
+      glow(280, 330, 330, [[0, 'rgba(206,86,150,0.7)'], [0.4, 'rgba(120,52,150,0.5)'], [1, 'rgba(14,11,36,0)']]); glow(280, HZ, 360, [[0, 'rgba(229,110,120,0.55)'], [0.35, 'rgba(160,50,120,0.3)'], [1, 'rgba(0,0,0,0)']]);
+      const im = imgs.pfvoid; if (im) { x.save(); x.globalAlpha = 0.3; x.globalCompositeOperation = 'screen'; x.drawImage(duotone(im, Math.min(600, W), Math.round(Math.min(600, W) * 1000 / 600), [8, 6, 22], [120, 90, 170], 1.8), 0, 0, W, H); x.restore(); }
+      vCloud(x, S, r, 140, 560, 260, 60, 'rgba(60,30,90,0.0)', 'rgba(150,60,120,0.5)', 0.55); vCloud(x, S, r, 430, 590, 260, 50, 'rgba(60,30,90,0.0)', 'rgba(150,60,120,0.5)', 0.5);
+      vSkyline(x, S, r, 0, 150, HZ, 70, '#140c26', 0.08); vSkyline(x, S, r, 410, 540, HZ, 80, '#140c26', 0.08);
+      // the moon over the water and its glitter path
+      glow(470, 120, 90, [[0, 'rgba(246,231,212,0.5)'], [0.25, 'rgba(200,180,220,0.18)'], [1, 'rgba(0,0,0,0)']]); disc(470, 120, 17, '#f3e6dc', 0.92); disc(476, 116, 15, '#e5d5d0', 0.35);
+      vGlitter(x, S, r, 330, HZ + 6, 980, 90, 520, ['#bfe8ea', '#f6e7d4', '#e59ac0']);
+      x.save(); x.globalAlpha = 0.55; x.fillStyle = '#0a0718'; x.fillRect(0, (HZ - 1) * S, W, 1.4 * S); x.restore();
+      vPalm(x, S, 6, 1000, 46, 470, 30, 210, '#07051a', 0.96); vPalm(x, S, 552, 1000, 508, 500, -26, 190, '#07051a', 0.96); vPalm(x, S, 30, 1000, 92, 610, 20, 130, '#0b0820', 0.9);
+      const cx = 280, cy = 330;
+      disc(cx, cy, 196, DK + '0.5)'); ell(cx, cy, 158, 152, 'rgba(212,87,111,0.38)', 12); ell(cx, cy, 158, 152, C + '0.3)', 0.8);
+      ell(cx, cy, 176, 170, C + '0.22)', 0.8, [2, 5]); ell(cx, cy, 140, 134, 'rgba(88,194,196,0.3)', 0.8);
+      ticksArc(cx, cy, 184, 194, 96, C + '0.26)', 0.8);
+      ell(cx, cy, 72, 70, 'rgba(88,194,196,0.42)', 10); ell(cx, cy, 72, 70, C + '0.3)', 0.8);
+      [Math.PI / 6, Math.PI * 5 / 6, Math.PI * 7 / 6, Math.PI * 11 / 6].forEach(a => lane(cx + Math.cos(a) * 82, cy + Math.sin(a) * 78, cx + Math.cos(a) * 134, cy + Math.sin(a) * 127, 15, 'rgba(239,189,102,0.22)', C + '0.2)'));
+      const eyes = [[110, 170], [450, 170], [280, 150], [80, 330], [480, 330], [150, 480], [410, 480], [280, 500], [200, 620], [360, 620], [280, 220], [280, 440]];
+      eyes.forEach(([ex, ey], i) => { disc(ex, ey, 27, DK + '0.72)'); ring(ex, ey, 21, i % 2 ? 'rgba(212,87,111,0.55)' : 'rgba(239,189,102,0.55)', 5); ring(ex, ey, 27, C + (i ? '0.32)' : '0.6)'), 0.8); });
+      [40, 520].forEach(lx => lane(lx, 400, lx, 640, 16, DK + '0.72)', C + '0.22)'));
+      lane(280, 552, 280, 668, 26, DK + '0.72)', C + '0.22)');
+      [77, 483].forEach(lx => lane(lx, 708, lx, 748, 20, DK + '0.72)', null));
+      lane(186, 776, 374, 776, 14, DK + '0.85)', C + '0.28)');
+      text('SECONDS', 280, 794, 5.5, C + '0.62)', { ls: 0.5 });
+      text('THE VOID', 280, 700, 19, C + '0.7)', { w: 300, ls: 0.6, shadow: 'rgba(178,58,114,0.55)' });
+      text('BONUS TABLE  ·  2X SCORING', 280, 724, 6, GLD + '0.9)', { ls: 0.45 });
+      x.save(); x.strokeStyle = C + '0.28)'; x.lineWidth = 1.4 * S; x.setLineDash([1.5 * S, 7 * S]); x.lineCap = 'round'; x.beginPath(); x.ellipse(300 * S, 230 * S, 252 * S, 184 * S, 0, Math.PI, TAU); x.stroke(); x.restore();
+      for (let y = 260; y < 900; y += 20) { x.fillStyle = C + (y % 100 === 0 ? 0.42 : 0.2) + ')'; x.fillRect(25 * S, y * S, (y % 100 === 0 ? 9 : 5) * S, 0.8 * S); x.fillRect((535 - (y % 100 === 0 ? 9 : 5)) * S, y * S, (y % 100 === 0 ? 9 : 5) * S, 0.8 * S); }
+      vNoise(x, W, H, 0.05, 7); return;
+    }
+    // ---- main table: sunset over the water ----
+    const HZ = 712;
+    x.fillStyle = vgrad([[0, '#2a2160'], [0.12, '#241c56'], [0.34, '#2a1f58'], [0.5, VC.violet], [0.63, VC.plum], [0.75, VC.magenta], [0.84, VC.rose], [0.91, VC.coral], [0.96, VC.orange], [1, VC.gold]], 0, HZ);
+    x.fillRect(0, 0, W, HZ * S);
+    stars(220, 360);
+    // the sun's atmosphere, behind everything that follows
+    glow(BE.x, HZ - 20, 420, [[0, 'rgba(240,190,105,0.75)'], [0.22, 'rgba(235,150,88,0.5)'], [0.5, 'rgba(212,87,111,0.25)'], [1, 'rgba(110,40,100,0)']]);
+    // painterly cloud banks: purple tops, rose / gold undersides
+    vCloud(x, S, r, 110, 430, 260, 70, 'rgba(70,36,100,0.0)', 'rgba(214,96,120,0.55)', 0.7); vCloud(x, S, r, 470, 470, 220, 64, 'rgba(70,36,100,0.0)', 'rgba(229,122,95,0.55)', 0.7);
+    vCloud(x, S, r, 160, 560, 300, 44, 'rgba(120,40,100,0.0)', 'rgba(239,170,102,0.6)', 0.6); vCloud(x, S, r, 430, 600, 260, 40, 'rgba(120,40,100,0.0)', 'rgba(239,180,102,0.6)', 0.55);
+    vCloud(x, S, r, 300, 180, 520, 90, 'rgba(40,30,80,0.0)', 'rgba(110,50,120,0.45)', 0.5);
+    // the real camo BEAST, a big key-art duotone in the sky (indigo -> rose), screen-blended so it reads like a poster layer
+    const fig = imgs.camo; if (fig) { const fh = 560 * S, fw = fh * fig.width / fig.height; x.save(); x.globalAlpha = 0.26; x.globalCompositeOperation = 'screen'; x.drawImage(duotone(fig, Math.round(fw), Math.round(fh), [10, 8, 30], [226, 120, 150], 1.1), 560 * S - fw * 0.82, 170 * S, fw, fh); x.restore(); }
+    // skyline at the horizon (behind the sun's edge), sea, sun glitter
+    vSkyline(x, S, r, 0, 182, HZ, 92, '#2a1236', 0.1); vSkyline(x, S, r, 378, 540, HZ, 110, '#2a1236', 0.1);
+    x.fillStyle = vgrad([[0, '#3f8a92'], [0.08, VC.teal], [0.35, '#145a6a'], [0.7, '#0c3a4a'], [1, '#08202c']], HZ, 850); x.fillRect(0, HZ * S, 540 * S, 140 * S);
+    glow(BE.x, HZ + 10, 220, [[0, 'rgba(239,189,102,0.45)'], [0.4, 'rgba(229,122,95,0.18)'], [1, 'rgba(0,0,0,0)']]);
+    vGlitter(x, S, r, BE.x, HZ + 3, 846, 120, 700, ['#f6d79a', '#efbd66', '#f2a2a0', '#f6e7d4']);
+    x.save(); x.globalAlpha = 0.6; x.fillStyle = '#efbd66'; x.fillRect(0, (HZ - 0.5) * S, 540 * S, 0.9 * S); x.restore();
+    // the flipper zone: dark wet asphalt, long coloured reflections of the sky running toward the player, fine aggregate
+    x.save(); x.beginPath(); x.moveTo(0, 842 * S); x.quadraticCurveTo(270 * S, 776 * S, 540 * S, 842 * S); x.lineTo(540 * S, H); x.lineTo(0, H); x.closePath(); x.clip();
+    x.fillStyle = vgrad([[0, '#1d1830'], [0.45, '#1a1628'], [1, '#1c1730']], 780, 1000); // wet asphalt: dark, but never a black hole under the flippers x.fillRect(0, 770 * S, 540 * S, H - 770 * S);
+    [[40, 'rgba(212,87,111,0.22)', 26], [118, 'rgba(88,194,196,0.18)', 18], [270, 'rgba(239,189,102,0.28)', 44], [420, 'rgba(178,58,114,0.22)', 24], [500, 'rgba(88,194,196,0.16)', 16]].forEach(([rx, col, w]) => {
+      const g = x.createLinearGradient(0, 800 * S, 0, 1000 * S); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g;
+      for (let k = 0; k < 9; k++) { const ww = w * (0.25 + r() * 0.5), ox = (r() - 0.5) * w; x.globalAlpha = 0.35 + r() * 0.5; x.fillRect((rx + ox - ww / 2) * S, 800 * S, ww * S, 200 * S); } });
+    x.globalAlpha = 1; vNoise(x, W, H, 0.07, 31); x.restore();
+    x.strokeStyle = GLD + '0.75)'; x.lineWidth = 1.3 * S; x.beginPath(); x.moveTo(0, 842 * S); x.quadraticCurveTo(270 * S, 776 * S, 540 * S, 842 * S); x.stroke();
+    x.strokeStyle = C + '0.25)'; x.lineWidth = 0.7 * S; x.beginPath(); x.moveTo(0, 846 * S); x.quadraticCurveTo(270 * S, 780 * S, 540 * S, 846 * S); x.stroke();
+    // palms framing the scene (near-black indigo), one tall pair on the walls and a smaller pair on the skyline
+    vPalm(x, S, 4, 860, 58, 470, 34, 230, '#0b0618', 0.95); vPalm(x, S, 536, 860, 486, 500, -30, 210, '#0b0618', 0.95);
+    vPalm(x, S, 160, HZ + 2, 176, 610, 8, 90, '#1e0c2a', 0.85); vPalm(x, S, 392, HZ + 2, 380, 626, -6, 78, '#1e0c2a', 0.85);
+    // gloss: a faint diagonal clear-coat sheen painted in (med has no clear-coat lobe)
+    x.save(); const gl = x.createLinearGradient(0, 0, W, H * 0.6); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(0.46, 'rgba(255,240,240,0.05)'); gl.addColorStop(0.5, 'rgba(255,240,240,0.09)'); gl.addColorStop(0.54, 'rgba(255,240,240,0.05)'); gl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gl; x.fillRect(0, 0, W, H); x.restore();
+    // arch pinstripe + orbit path dots
+    x.save(); x.strokeStyle = GLD + '0.6)'; x.lineWidth = 1.1 * S; x.beginPath(); x.ellipse(300 * S, 230 * S, 262 * S, 194 * S, 0, Math.PI * 1.04, Math.PI * 1.96); x.stroke();
+    x.strokeStyle = C + '0.45)'; x.setLineDash([1.4 * S, 8 * S]); x.lineCap = 'round'; x.lineWidth = 1.6 * S; x.beginPath(); x.ellipse(300 * S, 230 * S, 246 * S, 178 * S, 0, Math.PI * 1.06, Math.PI * 1.94); x.stroke(); x.restore();
+    // top lanes: a dark glass band behind the E-Y-E rollovers
+    x.save(); x.fillStyle = DK + '0.72)'; x.strokeStyle = GLD + '0.55)'; x.lineWidth = 1 * S; x.beginPath(); x.roundRect ? x.roundRect(184 * S, 84 * S, 192 * S, 76 * S, 14 * S) : x.rect(184 * S, 84 * S, 192 * S, 76 * S); x.fill(); x.stroke(); x.restore();
+    text('E Y E  LANES', 280, 170, 5.6, C + '0.85)', { ls: 0.5 });
+    // pop-bumper stage: a rooftop pool seen from above - aqua water with caustics in a dark tiled rim, chrome lamp band
+    disc(280, 268, 122, DK + '0.88)'); ticksArc(280, 268, 116, 121, 72, GLD + '0.55)', 0.8);
+    x.save(); x.beginPath(); x.arc(280 * S, 268 * S, 100 * S, 0, TAU); x.clip();
+    const pg = x.createRadialGradient(262 * S, 240 * S, 0, 280 * S, 268 * S, 104 * S); pg.addColorStop(0, '#7fd3cf'); pg.addColorStop(0.45, VC.aqua); pg.addColorStop(0.8, '#2b8f9c'); pg.addColorStop(1, '#17606e'); x.fillStyle = pg; x.fillRect(176 * S, 164 * S, 208 * S, 208 * S);
+    x.strokeStyle = 'rgba(236,252,248,0.26)'; x.lineWidth = 1.1 * S; x.lineJoin = 'round';
+    for (let i = 0; i < 46; i++) { const px = 180 + r() * 200, py = 168 + r() * 200; x.beginPath(); x.moveTo(px * S, py * S); for (let k = 0; k < 4; k++) x.quadraticCurveTo((px + (r() - 0.5) * 16 + k * 5) * S, (py + (r() - 0.5) * 12) * S, (px + k * 7 + 5) * S, (py + (r() - 0.5) * 8) * S); x.stroke(); }
+    const sh = x.createLinearGradient(180 * S, 168 * S, 380 * S, 368 * S); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(0.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(8,24,40,0.35)'); x.fillStyle = sh; x.fillRect(176 * S, 164 * S, 208 * S, 208 * S); x.restore();
+    ring(280, 268, 100, '#e9e4ee', 2.2); ring(280, 268, 103, 'rgba(10,8,24,0.8)', 1.2); ring(280, 268, 84, 'rgba(236,252,248,0.18)', 0.8);
+    text('POP', 280, 192, 5.2, 'rgba(10,40,52,0.7)', { ls: 0.6 });
+    // shot lanes: dark glass stripes the chevrons sit in, gold hairline edges; cream labels
+    lane(150, 562, 150, 628, 30, DK + '0.82)', GLD + '0.45)'); lane(410, 562, 410, 628, 30, DK + '0.82)', GLD + '0.45)');
+    lane(46, 388, 46, 456, 26, DK + '0.82)', C + '0.25)'); lane(515, 388, 515, 456, 24, DK + '0.82)', C + '0.25)');
+    const lab = (s, lx, ly, px, o) => text(s, lx, ly, px, C + '0.92)', Object.assign({ shadow: 'rgba(10,8,24,0.7)' }, o));
+    lab('LEFT RAMP', 150, 646, 5.4, { ls: 0.35 }); lab('WIRE RAMP', 410, 646, 5.4, { ls: 0.35 });
+    lab('ORBIT', 46, 474, 4.8, { ls: 0.4 }); lab('ORBIT', 515, 474, 4.8, { ls: 0.4 }); lab('SPINNER', 46, 336, 4.6, { ls: 0.4 });
+    // the BEAST wordmark: chrome-to-sunset type with a dark keyline, like a title card
+    x.save(); x.translate(280 * S, 410 * S); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${26 * S}px ${sans}`; sp(0.34 * 26 * S);
+    x.lineJoin = 'round'; x.lineWidth = 2.4 * S; x.strokeStyle = 'rgba(10,8,24,0.85)'; x.strokeText('BEAST', 0, 1 * S);
+    const tg = x.createLinearGradient(0, -13 * S, 0, 13 * S); tg.addColorStop(0, '#fbf3ea'); tg.addColorStop(0.45, '#f3d2c2'); tg.addColorStop(0.55, '#e88a8a'); tg.addColorStop(1, '#efbd66'); x.fillStyle = tg; x.fillText('BEAST', 0, 0);
+    x.globalAlpha = 0.5; x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(-90 * S, -1 * S, 180 * S, 0.5 * S); sp(0); x.restore();
+    text('VICE  BEACH', 280, 430, 4.6, GLD + '0.85)', { ls: 0.9 });
+    // toy pads: dark discs, gold ring and ticks under every toy
+    [[112, 212], [488, 368], [98, 590], [492, 612]].forEach(([tx, ty]) => { disc(tx, ty + 6, 26, DK + '0.85)'); ring(tx, ty + 6, 30, GLD + '0.6)', 1); ticksArc(tx, ty + 6, 31.5, 35, 16, C + '0.4)', 0.8); });
+    // the eye: the setting sun. Dark lamp band (the Void progress lamps), a gold -> orange -> magenta sun disc, the painted eye set in
+    glow(BE.x, BE.y, 210, [[0.55, 'rgba(239,189,102,0.35)'], [0.8, 'rgba(229,122,95,0.15)'], [1, 'rgba(0,0,0,0)']]);
+    disc(BE.x, BE.y, 158, DK + '0.55)');
+    x.save(); x.strokeStyle = DK + '0.9)'; x.lineWidth = 16 * S; x.beginPath(); x.arc(BE.x * S, BE.y * S, 146 * S, -Math.PI / 2 + 0.68, -Math.PI / 2 + 0.82 + TAU - 1.5); x.stroke(); x.restore();
+    ring(BE.x, BE.y, 156, GLD + '0.5)', 0.8); ring(BE.x, BE.y, 136, C + '0.4)', 0.8);
+    const sg = x.createLinearGradient(0, (BE.y - 124) * S, 0, (BE.y + 124) * S); sg.addColorStop(0, '#f6d58c'); sg.addColorStop(0.35, VC.gold); sg.addColorStop(0.62, VC.orange); sg.addColorStop(0.85, VC.coral); sg.addColorStop(1, VC.rose);
+    x.save(); x.fillStyle = sg; x.beginPath(); x.arc(BE.x * S, BE.y * S, 124 * S, 0, TAU); x.fill();
+    x.beginPath(); x.arc(BE.x * S, BE.y * S, 124 * S, 0, TAU); x.clip(); x.fillStyle = 'rgba(178,58,114,0.36)'; for (let i = 0; i < 6; i++) { const yy = BE.y + 64 + i * 10, hh = 2 + i * 0.9; x.fillRect((BE.x - 130) * S, yy * S, 260 * S, hh * S); } x.restore();
+    ring(BE.x, BE.y, 124, '#e9e4ee', 1.8); ring(BE.x, BE.y, 116, 'rgba(10,8,24,0.22)', 0.8, [2, 3]);
+    const pf = imgs.pfmain; if (pf) { const k = pf.width / 600, ew = 190, eh = 104; x.save(); x.beginPath(); x.ellipse(BE.x * S, BE.y * S, ew / 2 * S, eh / 2 * S, 0, 0, TAU); x.clip(); x.drawImage(pf, (BE.x - ew / 2) * k, (BE.y - eh / 2) * k, ew * k, eh * k, (BE.x - ew / 2) * S, (BE.y - eh / 2) * S, ew * S, eh * S); x.restore();
+      x.strokeStyle = VC.night; x.lineWidth = 3 * S; x.beginPath(); x.ellipse(BE.x * S, BE.y * S, ew / 2 * S, eh / 2 * S, 0, 0, TAU); x.stroke(); }
+    text('THE VOID', BE.x, BE.y + 92, 6.2, 'rgba(60,14,44,0.8)', { ls: 0.6, w: 700 });
+    // drop-target lamp strip, scoop ring
+    lane(232, 572, 328, 572, 18, DK + '0.82)', null); ring(280, 478, 22, GLD + '0.7)', 1.2); ring(280, 478, 27, C + '0.35)', 0.8, [1.5, 3]);
+    // flipper zone markings: bonus-X strip, dashed inlane guides, labels
+    lane(222, 820, 338, 820, 22, DK + '0.75)', GLD + '0.45)');
+    for (const m of [1, -1]) { const X = v => (m === 1 ? v : 560 - v);
+      x.save(); x.strokeStyle = C + '0.5)'; x.lineWidth = 1 * S; x.setLineDash([5 * S, 4 * S]); x.beginPath(); x.moveTo(X(76) * S, 650 * S); x.lineTo(X(76) * S, 830 * S); x.lineTo(X(190) * S, 852 * S); x.stroke(); x.restore();
+      lab(m === 1 ? 'KICKBACK' : 'SPECIAL', X(39), 800, 4.6, { rot: -Math.PI / 2, ls: 0.45 }); lab('RETURN', X(77), 740, 4.4, { rot: -Math.PI / 2, ls: 0.45 }); }
+    // shooter lane: brushed dark chrome, a gold hairline, ruler ticks and the skill-shot label
+    const sl = x.createLinearGradient(540 * S, 0, 600 * S, 0); sl.addColorStop(0, '#1b1828'); sl.addColorStop(0.5, '#2a2638'); sl.addColorStop(1, '#151320'); x.fillStyle = sl; x.fillRect(540 * S, 0, 60 * S, H);
+    x.save(); x.globalAlpha = 0.5; for (let i = 0; i < 120; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)'; x.fillRect((540 + r() * 60) * S, 0, 0.5 * S, H); } x.restore();
+    x.strokeStyle = GLD + '0.6)'; x.lineWidth = 1.2 * S; x.beginPath(); x.moveTo(540 * S, 300 * S); x.lineTo(540 * S, 1000 * S); x.stroke();
+    lane(560, 784, 560, 892, 24, DK + '0.85)', null); lab('SKILL SHOT', 560, 740, 5, { rot: -Math.PI / 2, ls: 0.5 });
+    for (let y = 300; y < 980; y += 20) { x.fillStyle = C + (y % 100 === 0 ? 0.55 : 0.28) + ')'; x.fillRect(572 * S, y * S, (y % 100 === 0 ? 6 : 3.5) * S, 0.8 * S); }
+    for (let y = 260; y < 880; y += 20) { const big = y % 100 === 0; x.fillStyle = C + (big ? 0.55 : 0.28) + ')'; x.fillRect(25 * S, y * S, (big ? 8 : 4.5) * S, 0.8 * S); x.fillRect((535 - (big ? 8 : 4.5)) * S, y * S, (big ? 8 : 4.5) * S, 0.8 * S);
+      if (big) text(String(y / 100).padStart(2, '0'), 38, y, 3.6, C + '0.55)', { ls: 0.2, w: 500 }); }
+    vNoise(x, W, H, 0.035, 11);
+  }
   function paintAkcbField(name, x, W, H, S, imgs) {
     const P = AKS, sans = FONT, sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; };
     const disc = (cx, cy, r, col, a) => { x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = col; x.beginPath(); x.arc(cx * S, cy * S, r * S, 0, TAU); x.fill(); x.restore(); };
@@ -3169,7 +3372,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // v3.4 glossy clear-coat playfield: the print sits under a thick, near-mirror clear coat (high: a real second specular lobe that
   // carries the studio softbox, clearcoat roughness 0.06; med: a tuned single-lobe MeshStandard; low: the v3.3 satin print).
   function aaaField(map, name, q, aoOn) {
-    const ao = aoOn ? makeAoMap() : null, em = name === 'bonus' ? 0.32 : 0.04;
+    const ao = aoOn ? makeAoMap() : null, em = VICE ? (name === 'bonus' ? 0.34 : 0.24) : name === 'bonus' ? 0.32 : 0.04; // v3.6: the painted sunset carries its own light
     if (q === 'high') return new THREE.MeshPhysicalMaterial({ map, color: 0xffffff, roughness: 0.62, metalness: 0, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 0.42, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em, aoMap: ao, aoMapIntensity: ao ? 0.3 : 0 });
     if (q === 'med') return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.34, metalness: 0, envMapIntensity: 0.36, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em, aoMap: ao, aoMapIntensity: ao ? 0.3 : 0 });
     return new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: 0.46, metalness: 0, envMapIntensity: 0.34, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: em });
@@ -4186,7 +4389,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     const segs = q === 'high' ? 120 : 72, grp = new THREE.Group(), chrome = chromeMat(q), W = 11, T = 1.4, Hh = rp.wire ? 0 : 7.5;
     if (!rp.wire) { // moulded plastic U-channel: floor + two side walls with thickness, open at the top; brushed chrome rails on the wall tops
       const prof = [[-W - T, Hh], [-W - T, -T], [W + T, -T], [W + T, Hh], [W, Hh], [W, 0], [-W, 0], [-W, Hh]];
-      const deck = new THREE.Mesh(sweepGeo(curve, segs, prof, true), plasticMat(q, AKP.bone, 0.93)); deck.castShadow = true; deck.receiveShadow = q === 'high'; deck.name = 'rampDeck'; grp.add(deck);
+      const deck = new THREE.Mesh(sweepGeo(curve, segs, prof, true), plasticMat(q, VICE ? 0xf3d2d6 : AKP.bone, VICE ? 0.86 : 0.93)); deck.castShadow = true; deck.receiveShadow = q === 'high'; deck.name = 'rampDeck'; grp.add(deck);
       for (const sgn of [-1, 1]) { const rc = offsetCurve(curve, 60, sgn * (W + T * 0.5), Hh + 1.1); grp.add(new THREE.Mesh(new THREE.TubeGeometry(rc, segs, 1.25, q === 'high' ? 10 : 6, false), chrome)); }
       if (PRO) { // v3.5: printed ramp decal down the middle of the deck (ink band, bone edges, mustard arrows pointing up the ramp, the wordmark)
         const tex = canvasTex('rampDecal', 128, 512, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(28,26,29,0.9)'; x.fillRect(30, 0, 68, h); x.fillStyle = 'rgba(230,227,222,0.95)'; x.fillRect(24, 0, 3, h); x.fillRect(101, 0, 3, h);
@@ -4429,46 +4632,46 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     else m = vinyl(col, o); m.userData.noPal = true; return m; }
   function colTex(t) { if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; }
   function capTex(bonus) { return colTex(canvasTex('procap' + (bonus ? 'v' : 'm'), 256, 256, (x, w) => { const c = w / 2;
-    x.fillStyle = AKS.bone; x.fillRect(0, 0, w, w);
+    x.fillStyle = PS.bone; x.fillRect(0, 0, w, w);
     const g = x.createRadialGradient(c, c, 0, c, c, c); g.addColorStop(0, 'rgba(255,250,240,0.9)'); g.addColorStop(0.7, 'rgba(230,227,222,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w);
-    x.strokeStyle = AKS.ink; x.lineWidth = 7; x.beginPath(); x.arc(c, c, c - 10, 0, TAU); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(c, c, c - 34, 0, TAU); x.stroke();
-    x.fillStyle = AKS.ink; x.font = `600 22px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const word = bonus ? 'THE VOID · THE VOID · ' : 'BEAST · BEAST · BEAST · ';
+    x.strokeStyle = PS.ink; x.lineWidth = 7; x.beginPath(); x.arc(c, c, c - 10, 0, TAU); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(c, c, c - 34, 0, TAU); x.stroke();
+    x.fillStyle = PS.ink; x.font = `600 22px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; const word = bonus ? 'THE VOID · THE VOID · ' : 'BEAST · BEAST · BEAST · ';
     for (let i = 0; i < word.length; i++) { const a = -Math.PI / 2 + i / word.length * TAU; x.save(); x.translate(c + Math.cos(a) * (c - 22), c + Math.sin(a) * (c - 22)); x.rotate(a + Math.PI / 2); x.fillText(word[i], 0, 0); x.restore(); }
-    x.fillStyle = bonus ? AKS.mustard : AKS.brick; x.beginPath(); x.arc(c, c, 30, 0, TAU); x.fill(); x.fillStyle = AKS.ink; x.beginPath(); x.arc(c, c, 13, 0, TAU); x.fill(); x.fillStyle = AKS.bone; x.beginPath(); x.arc(c - 5, c - 6, 4, 0, TAU); x.fill(); })); }
-  function dropTex(i) { return colTex(canvasTex('prodrop' + i, 64, 96, (x, w, h) => { x.fillStyle = AKS.bone; x.fillRect(0, 0, 64, 96); x.fillStyle = AKS.ink; x.fillRect(0, 0, 64, 10); x.fillRect(0, 86, 64, 10);
-    x.fillStyle = [AKS.brick, AKS.mustard, AKS.denim][i % 3]; x.fillRect(8, 18, 48, 8); x.fillStyle = AKS.ink; x.font = `700 40px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 32, 58); })); }
+    x.fillStyle = bonus ? PS.mustard : PS.brick; x.beginPath(); x.arc(c, c, 30, 0, TAU); x.fill(); x.fillStyle = PS.ink; x.beginPath(); x.arc(c, c, 13, 0, TAU); x.fill(); x.fillStyle = PS.bone; x.beginPath(); x.arc(c - 5, c - 6, 4, 0, TAU); x.fill(); })); }
+  function dropTex(i) { return colTex(canvasTex('prodrop' + i, 64, 96, (x, w, h) => { x.fillStyle = PS.bone; x.fillRect(0, 0, 64, 96); x.fillStyle = PS.ink; x.fillRect(0, 0, 64, 10); x.fillRect(0, 86, 64, 10);
+    x.fillStyle = [PS.brick, PS.mustard, PS.denim][i % 3]; x.fillRect(8, 18, 48, 8); x.fillStyle = PS.ink; x.font = `700 40px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 32, 58); })); }
   function plasticTex(side, bonus, tri, key) {
     const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     const T = tri.map(p => [p[0] * W, p[1] * H]), path = (k) => { const cx = (T[0][0] + T[1][0] + T[2][0]) / 3, cy = (T[0][1] + T[1][1] + T[2][1]) / 3; x.beginPath(); T.forEach((p, i) => { const q = [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]; i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); };
-    x.fillStyle = bonus ? AKS.graphite : AKS.bone; x.fillRect(0, 0, W, H);
-    x.save(); path(0.9); x.clip(); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bonus ? '#2c292c' : '#d8d2c8'); g.addColorStop(1, bonus ? '#1c1a1d' : '#b9b2aa'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = bonus ? PS.graphite : PS.bone; x.fillRect(0, 0, W, H);
+    x.save(); path(0.9); x.clip(); const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, bonus ? (VICE ? '#3a2258' : '#2c292c') : (VICE ? '#e58a6a' : '#d8d2c8')); g.addColorStop(1, bonus ? (VICE ? '#120d26' : '#1c1a1d') : (VICE ? '#7a2a6e' : '#b9b2aa')); x.fillStyle = g; x.fillRect(0, 0, W, H);
     knit(x, 0, 0, W, H, bonus ? 'rgba(168,142,120,1)' : 'rgba(28,26,29,1)', 2.2, 0.08);
     const im = BP.R && BP.R.imgs && BP.R.imgs[key]; // the real toy art (existing sprite), large, as the plastic's illustration
     if (im && im.width) { const hh = H * 0.86, ww = hh * im.width / im.height, ox = side === 'L' ? W * 0.02 : W * 0.98 - ww; x.globalAlpha = bonus ? 0.55 : 0.95; x.drawImage(im, ox, H * 0.1, ww, hh); x.globalAlpha = 1; }
     x.restore();
-    x.strokeStyle = AKS.ink; x.lineWidth = 9; x.lineJoin = 'round'; path(0.94); x.stroke();
-    x.strokeStyle = bonus ? AKS.mustard : AKS.brick; x.lineWidth = 3; path(0.84); x.stroke();
+    x.strokeStyle = PS.ink; x.lineWidth = 9; x.lineJoin = 'round'; path(0.94); x.stroke();
+    x.strokeStyle = bonus ? PS.mustard : PS.brick; x.lineWidth = 3; path(0.84); x.stroke();
     const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso(8); return t;
   }
   function apronTex(bonus) { return colTex(canvasTex('proapron' + (bonus ? 'v' : 'm'), 2048, 512, (x, w, h) => { const S = w / 444, X = v => (v - 58) * S, Y = v => (v - 900) * S * (512 / 461);
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2b282b'); g.addColorStop(1, AKS.ink); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, VICE ? '#2a1f3e' : '#2b282b'); g.addColorStop(1, PS.ink); x.fillStyle = g; x.fillRect(0, 0, w, h);
     knit(x, 0, 0, w, h, 'rgba(168,142,120,1)', S * 0.7, 0.07);
     const sp = v => { if (x.letterSpacing !== undefined) x.letterSpacing = v + 'px'; }; x.textBaseline = 'alphabetic';
     // left card: the rules
     const card = (x0, x1, y0, y1) => { x.strokeStyle = 'rgba(230,227,222,0.55)'; x.lineWidth = 1.2 * S; x.strokeRect(X(x0), Y(y0), X(x1) - X(x0), Y(y1) - Y(y0)); };
     card(64, 182, 909, 996); card(378, 496, 909, 996);
-    x.textAlign = 'left'; x.fillStyle = AKS.bone; x.font = `600 ${8.2 * S}px ${FONT}`; sp(1.6 * S); x.fillText(bonus ? 'THE VOID' : 'BEAST PINBALL', X(70), Y(922));
-    x.fillStyle = AKS.mustard; x.fillRect(X(70), Y(926), 26 * S, 1.6 * S);
+    x.textAlign = 'left'; x.fillStyle = PS.bone; x.font = `600 ${8.2 * S}px ${FONT}`; sp(1.6 * S); x.fillText(bonus ? 'THE VOID' : 'BEAST PINBALL', X(70), Y(922));
+    x.fillStyle = PS.mustard; x.fillRect(X(70), Y(926), 26 * S, 1.6 * S);
     x.font = `500 ${5.1 * S}px ${FONT}`; sp(0.7 * S); x.fillStyle = 'rgba(230,227,222,0.92)';
     const rules = bonus ? ['COLLECT THE GOLDEN EYES', 'EVERY SCORE COUNTS 2X', '19 SECONDS · FREE DRAINS', 'THE SUPER EYE IS WORTH MORE'] : ['WAKE ALL 4 BEASTS · MULTIBALL', 'CLEAR THE DROPS · MISSIONS', 'E · Y · E LANES · BONUS X', 'REACH 250K · THE VOID'];
-    rules.forEach((r, i) => { x.fillStyle = AKS.mustard; x.fillText(String(i + 1), X(70), Y(940 + i * 13)); x.fillStyle = 'rgba(230,227,222,0.92)'; x.fillText(r, X(78), Y(940 + i * 13)); });
+    rules.forEach((r, i) => { x.fillStyle = PS.mustard; x.fillText(String(i + 1), X(70), Y(940 + i * 13)); x.fillStyle = 'rgba(230,227,222,0.92)'; x.fillText(r, X(78), Y(940 + i * 13)); });
     // right card: credits (game by Ogbe, art made by akidcalledbeast)
-    x.textAlign = 'right'; x.fillStyle = AKS.bone; x.font = `600 ${7.4 * S}px ${FONT}`; sp(1.4 * S); x.fillText(bonus ? 'BONUS TABLE' : 'GAME BY OGBE', X(490), Y(940));
-    x.fillStyle = AKS.mustard; x.fillRect(X(490) - 26 * S, Y(944), 26 * S, 1.6 * S);
+    x.textAlign = 'right'; x.fillStyle = PS.bone; x.font = `600 ${7.4 * S}px ${FONT}`; sp(1.4 * S); x.fillText(bonus ? 'BONUS TABLE' : 'GAME BY OGBE', X(490), Y(940));
+    x.fillStyle = PS.mustard; x.fillRect(X(490) - 26 * S, Y(944), 26 * S, 1.6 * S);
     x.font = `500 ${5.1 * S}px ${FONT}`; sp(0.8 * S); x.fillStyle = 'rgba(230,227,222,0.9)'; x.fillText('ART MADE BY', X(490), Y(962)); x.font = `600 ${5.6 * S}px ${FONT}`; x.fillText('AKIDCALLEDBEAST', X(490), Y(975));
-    x.fillStyle = 'rgba(230,227,222,0.5)'; x.font = `500 ${4.2 * S}px ${FONT}`; sp(0.6 * S); x.fillText(bonus ? '12 GOLDEN EYES · 2X' : 'V3.5 · FREE PLAY', X(490), Y(989)); sp(0);
+    x.fillStyle = 'rgba(230,227,222,0.5)'; x.font = `500 ${4.2 * S}px ${FONT}`; sp(0.6 * S); x.fillText(bonus ? '12 GOLDEN EYES · 2X' : (VICE ? 'V3.6' : 'V3.5') + ' · FREE PLAY', X(490), Y(989)); sp(0);
     // screws in the corners of both cards
-    [[64, 909], [182, 909], [64, 996], [182, 996], [378, 909], [496, 909], [378, 996], [496, 996]].forEach(([a, b]) => { x.fillStyle = '#8e9099'; x.beginPath(); x.arc(X(a), Y(b), 2.2 * S, 0, TAU); x.fill(); x.strokeStyle = AKS.ink; x.lineWidth = 0.6 * S; x.beginPath(); x.moveTo(X(a) - 1.4 * S, Y(b)); x.lineTo(X(a) + 1.4 * S, Y(b)); x.stroke(); });
+    [[64, 909], [182, 909], [64, 996], [182, 996], [378, 909], [496, 909], [378, 996], [496, 996]].forEach(([a, b]) => { x.fillStyle = '#8e9099'; x.beginPath(); x.arc(X(a), Y(b), 2.2 * S, 0, TAU); x.fill(); x.strokeStyle = PS.ink; x.lineWidth = 0.6 * S; x.beginPath(); x.moveTo(X(a) - 1.4 * S, Y(b)); x.lineTo(X(a) + 1.4 * S, Y(b)); x.stroke(); });
   })); }
 
   function isArchSeg(s) { const f = (x, y) => Math.pow((x - 300) / 280, 2) + Math.pow((y - 230) / 210, 2); return s.ay <= 231 && s.by <= 231 && Math.abs(f(s.ax, s.ay) - 1) < 0.02 && Math.abs(f(s.bx, s.by) - 1) < 0.02; }
@@ -4485,9 +4688,9 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   // all the hardware of one table (main or Void)
   function buildProHardware(G, name, q, grp) {
     const def = G.tables[name].def, world = G.tables[name].world, bonus = name === 'bonus', lowQ = q === 'low';
-    const steelMat = (AAA && !lowQ) ? chromeMat(q, 0xcfd3d9) : vinyl(AKP.slate, { roughness: 0.35, metalness: 0.6 }); steelMat.userData.noPal = true;
-    const wallMat = proMat(q, bonus ? 0x2a272a : AKP.graphite, { roughness: 0.55 });
-    const trimMat = proMat(q, AKP.bone, { roughness: 0.4 });
+    const steelMat = (AAA && !lowQ) ? chromeMat(q, VICE ? 0xe2dbe6 : 0xcfd3d9) : vinyl(AKP.slate, { roughness: 0.35, metalness: 0.6 }); steelMat.userData.noPal = true;
+    const wallMat = proMat(q, VICE ? (bonus ? 0x1c1530 : 0x2a1d40) : bonus ? 0x2a272a : AKP.graphite, { roughness: 0.55 });
+    const trimMat = proMat(q, VICE ? 0xe7bf8e : AKP.bone, { roughness: 0.4 });
     const rubberMat = proMat(q, 0x141214, { roughness: 0.78 });
     const slingPts = (def.slings || []).map(sl => sl.pts), onSling = s => slingPts.some(P => [[s.ax, s.ay], [s.bx, s.by]].every(e => P.some(p => Math.hypot(p[0] - e[0], p[1] - e[1]) < 0.6)));
     const steel = [], walls = [], trims = [], lanes = [], rubbers = [], caps = [], posts = [];
@@ -4519,7 +4722,7 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       const tri = Q.map(p => [(p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)]), map = plasticTex(sl.side, bonus, tri, slingKeys[sl.side === 'L' ? 0 : 1]);
       const topMat = proMat(q, 0xffffff, { map, roughness: 0.28, metalness: 0, envMapIntensity: 0.6, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.16 });
       const edgeG = new THREE.ExtrudeGeometry(shp(pk), { depth: 2.2, bevelEnabled: false }); edgeG.rotateX(-Math.PI / 2); edgeG.translate(0, 27.3, 0);
-      const edgeMat = proMat(q, bonus ? 0x3a3530 : 0xd8cfc2, { roughness: 0.3 });
+      const edgeMat = proMat(q, VICE ? (bonus ? 0x2d1f45 : 0xf0d6c4) : bonus ? 0x3a3530 : 0xd8cfc2, { roughness: 0.3 });
       const plate = new THREE.Mesh(top, topMat); plate.renderOrder = 3; plate.castShadow = q === 'high'; const edge = new THREE.Mesh(edgeG, edgeMat);
       const g = new THREE.Group(); g.add(base, edge, plate); g.userData = { sl, topMat, pro: true }; g.name = 'slingPro'; return g;
     });
@@ -4723,6 +4926,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         lights.amb.color.setHex(0xf4f2ee); lights.amb.intensity = bonus ? 0.12 : (lean ? 0.16 : 0.1);
         if (lights.spot) { lights.spot.color.setHex(0xfff4e6); lights.spot.intensity = bonus ? 0.9 : 0.15; }
         if (lights.dir.shadow) lights.dir.shadow.radius = 6;
+        if (VICE) { // v3.6: golden-hour key from the sunset side, dusky magenta sky fill, teal water bounce; the Void is a violet night with a cool moon key
+          lights.dir.color.setHex(bonus ? 0xc8c4f0 : 0xffd2ae); lights.dir.position.set(bonus ? 420 : 200, 900, 860); lights.dir.intensity = bonus ? 0.85 : (lean ? 1.05 : 0.95);
+          lights.hemi.color.setHex(bonus ? 0x8a5cc0 : 0xf0a8c4); lights.hemi.groundColor.setHex(bonus ? 0x123848 : 0x1f5866); lights.hemi.intensity = bonus ? 0.7 : (lean ? 0.72 : 0.6);
+          lights.amb.color.setHex(bonus ? 0xb8a8e8 : 0xffe2d0); lights.amb.intensity = bonus ? 0.16 : (lean ? 0.16 : 0.1);
+          if (lights.spot) { lights.spot.color.setHex(bonus ? 0xd890ff : 0xffc49a); lights.spot.intensity = bonus ? 0.9 : 0.25; }
+        }
       }
       return;
     }
@@ -5054,6 +5263,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         sb(0, 110, -200, 300, 20, 6, 0xdfe6f2, 1.6); // cool rim strip behind the backbox
         const tex = pmrem.fromScene(envScene, 0.05).texture; scene.environment = tex; R3.envMap = tex; pmrem.dispose(); return;
       }
+      if (VICE) { // v3.6: a sunset "studio" for chrome and clear coat: indigo dome, a peach-gold key softbox, magenta and teal side strips,
+        // a hot orange / gold horizon card toward the player (the sun the chrome rails catch) and a violet rim behind the backbox
+        envScene.background = new THREE.Color(0x2a1d48); envScene.add(new THREE.HemisphereLight(0xc88ab8, 0x1a4a58, 0.9));
+        const sb = (x0, y0, z0, sx, sy, sz, col, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k) })); m.position.set(x0, y0, z0); envScene.add(m); };
+        sb(0, 200, 0, 300, 6, 160, 0xffe0c8, 3.4); sb(0, 196, 0, 420, 4, 240, 0xffc8b0, 0.7);
+        sb(-200, 90, 20, 6, 150, 70, 0xe8609a, 2.0); sb(200, 90, 20, 6, 150, 70, 0x4cc4cc, 2.0);
+        sb(0, -40, 170, 380, 50, 6, 0xf0a050, 1.6); sb(0, -70, 168, 380, 20, 6, 0xd85a78, 1.2);
+        sb(0, 110, -200, 300, 20, 6, 0x9a78e0, 1.4);
+        const tex = pmrem.fromScene(envScene, 0.05).texture; scene.environment = tex; R3.envMap = tex; pmrem.dispose(); return;
+      }
       if (AK) { // v3.0: a neutral photo studio - grey cyc, one big overhead softbox, two soft side strips, nothing coloured
         envScene.background = new THREE.Color(0xb8babf); envScene.add(new THREE.HemisphereLight(0xeef0f4, 0x8a8580, 1.0));
         const sb = (x0, y0, z0, sx, sy, sz, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff8f0).multiplyScalar(k) })); m.position.set(x0, y0, z0); envScene.add(m); };
@@ -5085,10 +5304,12 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
       // cool shadows, in display-referred linear) -> sRGB encode -> grade B (light vignette + fine animated grain, in sRGB) -> dither.
       bloom.grade = { value: LOOK.grade ? 1 : 0 }; bloom.gTime = { value: 0 };
       const GU = 'uniform float uGrade; uniform float uGTime; ';
-      const GA = '\n if(uGrade>0.5){ vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,0.84); g*=mix(vec3(0.93,0.98,1.06),vec3(1.05,1.0,0.9),smoothstep(0.04,0.55,l)); gl_FragColor.rgb=g; }\n';
+      const GA = '\n if(uGrade>0.5){ vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,0.84); g*=mix(vec3(0.93,0.98,1.06),vec3(1.05,1.0,0.9),smoothstep(0.04,0.55,l)); gl_FragColor.rgb=g; }\n'
+      // v3.6 VICE film grade: rich (not neon) saturation, indigo-teal shadows, warm gold-rose highlights, a soft filmic toe
+      const GAV = '\n if(uGrade>0.5){ vec3 g=gl_FragColor.rgb; float l=dot(g,vec3(0.2126,0.7152,0.0722)); g=mix(vec3(l),g,1.07); g*=mix(vec3(0.9,0.97,1.1),vec3(1.06,0.99,0.9),smoothstep(0.03,0.5,l)); g=max(g,vec3(0.0)); g=g*(1.0+0.06*smoothstep(0.5,1.0,l)); gl_FragColor.rgb=g; }\n';
       const GB = '\n if(uGrade>0.5){ vec2 q=(vUv-0.5)*vec2(1.0,0.82); gl_FragColor.rgb*=mix(0.8,1.0,smoothstep(0.62,0.18,length(q))); float n=fract(sin(dot(floor(gl_FragCoord.xy)+fract(uGTime*7.31)*vec2(97.0,57.0),vec2(12.9898,78.233)))*43758.5453)-0.5; float m=gl_FragColor.g; gl_FragColor.rgb+=n*0.034*(0.35+m*(1.0-m)*2.6); }\n';
       const GBV = '\n if(uGrade>0.5){ vec2 q=(vUv-0.5)*vec2(1.0,0.82); gl_FragColor.rgb*=mix(0.8,1.0,smoothstep(0.62,0.18,length(q))); }\n'; // med: vignette only, no grain
-      const gfx = (f, lean) => f.replace('void main(){', GU + 'void main(){').replace('#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', '#include <tonemapping_fragment>\n' + GA + '#include <colorspace_fragment>\n' + (lean ? GBV : GB));
+      const gfx = (f, lean) => f.replace('void main(){', GU + 'void main(){').replace('#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', '#include <tonemapping_fragment>\n' + (VICE ? GAV : GA) + '#include <colorspace_fragment>\n' + (lean ? GBV : GB));
       bloom.bright = new THREE.ShaderMaterial({
         uniforms: { tDiffuse: { value: null }, threshold: { value: 0.62 } },
         vertexShader: vs,
