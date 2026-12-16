@@ -1,5 +1,15 @@
 # Beast PinBall changelog
 
+## v3.6 — 2026-12-16 (GTA 6 colours: a sunset over Vice Beach)
+
+### Release notes
+- **A new look in the GTA 6 / Vice City palette (Ogbe, pt52u).** The playfield is now a painted sunset scene: an indigo night sky that runs through dusky purple and magenta to coral, orange and gold at the horizon, soft cloud banks lit from below, an art-deco skyline, palm silhouettes on both walls, teal water with sun glitter, and the flipper area as dark wet asphalt with long coloured reflections. The eye is the setting sun.
+- **Higher quality art.** Phones now paint the playfield at 2048x3413 (was 1440x2400), desktop stays at 4K, with mipmaps and anisotropic filtering. Crisper labels with a soft drop shadow, a chrome-to-sunset BEAST title, the bumper stage as a rooftop pool with water caustics.
+- **Lights, chrome and grade to match.** Every lamp, insert and GI bulb takes the sunset palette (rose, coral, gold, aqua, violet; rich but never highlighter neon). A golden-hour key light with a magenta sky fill and a teal water bounce; chrome and the clear coat reflect a sunset studio. Desktop gets a filmic grade (indigo-teal shadows, warm gold highlights).
+- **The Void is the same coast at night.** A violet sky with stars and a moon over the water, the skyline and palms in silhouette, the light show in rose, gold and aqua.
+- **Old School gets the palette too.** The art is regraded into the sunset colours, with palm silhouettes, and the trims, pads, bumper rings and ramps use the same rose / orange / aqua / violet / gold.
+- **Unchanged:** the real AKCB toys and camo BEAST sprite, credits (game by Ogbe, art made by akidcalledbeast), full-screen phone layout, High Scores, leaderboard, the 19 s Void, and the quiet sound. `?v35=1` shows the v3.5 look and `?pro=0` the v3.4 table.
+
 ## v3.5 — 2026-12-15 (a professional table, quieter sound, a lit-up Void)
 
 ### Release notes

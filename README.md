@@ -4,6 +4,8 @@ A browser pinball game by **Ogbe**, starring the vinyl-toy crew and an eyeball f
 
 **Play:** https://0gbe.github.io/beast-pinball/  (published from the `beast-pinball/` folder of 0gbe/0gbe.github.io)
 
+**v3.6** paints the table in the GTA 6 / Vice City palette: a sunset scene over the water with palms and a skyline, sunset-coloured lights and chrome, a night-coast Void, and Old School regraded to match.
+
 **v3.5** remakes the table like a professional pinball machine: real hardware, a dense printed playfield, lots of lights, a light-show Void bonus table, and quieter sound.
 
 **v3.4** is the AAA graphics upgrade. The 3D table gets real materials under a soft studio light: a glossy clear-coat playfield, brushed chrome rails and see-through 3D ramps. Lit inserts glow, and the corners and the field under the ramps are softly shaded. On computers a cinematic finish adds soft bloom, a light depth of field toward the far end, a filmic grade, a vignette, fine grain and smoothed edges. On computers the playfield is printed at 4K, and phones get a scaled-down version. The BEAST toys gain depth and lighting but stay the real akidcalledbeast art. Phones get a lighter version, and slower devices lower the resolution first. Sound now works reliably on iPhone, even with the silent switch on and after calls or switching apps, and the mix is softer and gentler.
