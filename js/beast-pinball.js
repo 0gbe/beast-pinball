@@ -2123,10 +2123,16 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     }
     if (awake) { ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 5 + ph); blit(ctx, glow(c.color, 48, 0.9), c.x, c.y - h * 0.45, h * 0.75 / 48); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    { // v3.3 clear characters (Old School): a soft light backing so the dark toys separate from the dark playfield
-      ctx.save(); const bg = ctx.createRadialGradient(c.x, c.y + 12 - jump - h * 0.5, 2, c.x, c.y + 12 - jump - h * 0.5, h * 0.62);
-      bg.addColorStop(0, 'rgba(230,227,222,0.26)'); bg.addColorStop(0.6, 'rgba(230,227,222,0.1)'); bg.addColorStop(1, 'rgba(230,227,222,0)');
-      ctx.fillStyle = bg; ctx.fillRect(c.x - h * 0.65, c.y + 12 - jump - h * 1.15, h * 1.3, h * 1.3); ctx.restore(); }
+    { // v3.3/v3.7 clear characters (Old School): subtle torso lift backing + crisp shoe-to-pad contact shadow
+      ctx.save(); const bg = ctx.createRadialGradient(c.x, c.y + 8 - jump - h * 0.56, 2, c.x, c.y + 8 - jump - h * 0.56, h * 0.56);
+      bg.addColorStop(0, 'rgba(230,227,222,0.16)'); bg.addColorStop(0.6, 'rgba(230,227,222,0.06)'); bg.addColorStop(1, 'rgba(230,227,222,0)');
+      ctx.fillStyle = bg; ctx.fillRect(c.x - h * 0.6, c.y + 8 - jump - h * 1.15, h * 1.2, h * 1.2);
+      const scSh = Math.max(0.65, 1 - jump * 0.025);
+      ctx.fillStyle = 'rgba(4,2,10,' + (0.8 * scSh).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(c.x, c.y + 11.5, w * 0.38 * scSh, 5.2 * scSh, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(216,208,224,0.55)';
+      ctx.fillRect(c.x - w * 0.3, c.y + 11.5, w * 0.6, 1.8);
+      ctx.restore(); }
     ctx.save(); ctx.translate(c.x, c.y + 12 - jump);
     const wob = c.wob || 0; ctx.rotate(Math.sin(t * 28) * wob * 0.25); ctx.scale(1 + wob * 0.08, 1 - wob * 0.06);
     if (dim) ctx.globalAlpha = 0.85;
@@ -3719,10 +3725,31 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
         '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     m.userData.noPal = true; return m;
   }
+  let _charAoTex = null, _charCastTex = null;
+  function charAoTex() {
+    if (_charAoTex) return _charAoTex;
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    g.addColorStop(0, 'rgba(4,2,10,0.92)'); g.addColorStop(0.36, 'rgba(4,2,10,0.82)');
+    g.addColorStop(0.62, 'rgba(4,2,10,0.38)'); g.addColorStop(1, 'rgba(4,2,10,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    _charAoTex = new THREE.CanvasTexture(c); return _charAoTex;
+  }
+  function charCastTex() {
+    if (_charCastTex) return _charCastTex;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 96;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 22, 4, 32, 44, 42);
+    g.addColorStop(0, 'rgba(6,3,14,0.68)'); g.addColorStop(0.45, 'rgba(6,3,14,0.34)');
+    g.addColorStop(1, 'rgba(6,3,14,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 96);
+    _charCastTex = new THREE.CanvasTexture(c); return _charCastTex;
+  }
+  const CHAR_SLOT_Y = 2.0;
   function makeChar(c, im) {
+    const q = R3.quality;
     const tex = texFromImg(im, maxAniso(8)); if (tex) { tex.premultiplyAlpha = false; }
     const asp = im && im.width && im.height ? im.width / im.height : 0.42, h = CHAR_H * ((c.h && c.h > 40) ? 1.08 : 1), w = h * asp;
-    const layers = (AAA && LOOK.toys && tex) ? ((QSET[R3.quality] || QSET.med).charLayers || 0) : 0, nrm = layers ? toyNormalTex(im) : null;
+    const layers = (AAA && LOOK.toys && tex) ? ((QSET[q] || QSET.med).charLayers || 0) : 0, nrm = layers ? toyNormalTex(im) : null;
     const mat = (layers && nrm) ? toyMat(tex, nrm, false) : new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     mat.userData.noPal = true;
     const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0);
@@ -3731,21 +3758,49 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     omat.userData.noPal = true;
     const ogeo = new THREE.PlaneGeometry(w * 1.12, h * 1.05); ogeo.translate(0, h * 1.05 / 2 - h * 0.025, 0);
     const outline = new THREE.Mesh(ogeo, omat); outline.position.z = -0.6; outline.renderOrder = 3;
-    const bill = new THREE.Group(); bill.add(outline, plane); bill.position.y = 3.2; bill.name = 'charBill';
+    const bill = new THREE.Group(); bill.add(outline, plane); bill.position.set(0, CHAR_SLOT_Y, 1.6); bill.name = 'charBill';
     if (layers && nrm) { const em = toyMat(tex, nrm, true); for (let k = 1; k <= layers; k++) { const sl = new THREE.Mesh(geo, em); sl.position.z = -k * 0.75; sl.renderOrder = 3.5; sl.name = 'toyEdge'; bill.add(sl); } outline.position.z = -(layers + 1) * 0.75; }
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(10, 11, 3.2, 20), AK ? vinyl(AKP.ink, { roughness: 0.5 }) : new THREE.MeshLambertMaterial({ color: 0x1c1f2a }));
-    ped.position.y = 1.6; if (AK) ped.material.userData.noPal = true;
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: contactTex(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.35; sh.renderOrder = 1; sh.material.userData.noPal = true;
-    const grp = new THREE.Group(); grp.add(sh, ped, bill);
+    // v3.7: grounded commercial pinball standee mount (flanged base, chrome bevel ring, slot cradle, hex bolts)
+    const mount = new THREE.Group(); mount.name = 'charMount';
+    const baseMat = proMat(q, VICE ? 0x1e182e : 0x1c1b22, { roughness: 0.45 });
+    const deckMat = proMat(q, VICE ? 0x110d1b : 0x121218, { roughness: 0.6 });
+    const rimMat = (q === 'high' && AAA) ? chromeMat(q, VICE ? 0xe8dbe6 : 0xd6dae0) : proMat(q, VICE ? 0xd8cddc : 0xc8ccd4, { roughness: 0.28 });
+    const clampMat = proMat(q, VICE ? 0x2b233d : 0x272834, { roughness: 0.38 });
+    [baseMat, deckMat, rimMat, clampMat].forEach(m => { m.userData.noPal = true; });
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(14.8, 16.8, 1.8, 24), baseMat); flange.position.y = 0.9;
+    const trim = new THREE.Mesh(new THREE.CylinderGeometry(15.3, 15.7, 0.7, 24), rimMat); trim.position.y = 1.9;
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(13.4, 13.8, 0.9, 24), deckMat); deck.position.y = 2.15;
+    const slotW = Math.min(26, Math.max(16, w * 0.68));
+    const lipMat = proMat(q, VICE ? 0x6f6582 : 0x646874, { roughness: 0.35 }); lipMat.userData.noPal = true;
+    const cradle = new THREE.Mesh(new THREE.BoxGeometry(slotW, 2.8, 5.6), clampMat); cradle.position.set(0, 2.5, 1.2);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(slotW + 1.2, 0.85, 1.1), lipMat); lip.position.set(0, 3.35, 3.6);
+    const footSh = new THREE.Mesh(new THREE.PlaneGeometry(slotW + 4, 10), new THREE.MeshBasicMaterial({ map: charAoTex(), transparent: true, opacity: 0.82, depthWrite: false, toneMapped: false }));
+    footSh.rotation.x = -Math.PI / 2; footSh.position.set(0, 2.66, 1.4); footSh.renderOrder = 2; footSh.material.userData.noPal = true;
+    const boltG = new THREE.CylinderGeometry(1.45, 1.45, 2.6, 6);
+    const boltL = new THREE.Mesh(boltG, rimMat); boltL.position.set(-11.2, 1.6, 4.8);
+    const boltR = new THREE.Mesh(boltG, rimMat); boltR.position.set(11.2, 1.6, 4.8);
+    mount.add(flange, trim, deck, cradle, lip, footSh, boltL, boltR);
+    // crisp ambient-occlusion contact shadow directly under flange + golden-hour directional cast shadow
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(48, 48), new THREE.MeshBasicMaterial({ map: charAoTex(), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.28; sh.renderOrder = 1; sh.material.userData.noPal = true;
+    const castSh = new THREE.Mesh(new THREE.PlaneGeometry(32, 54), new THREE.MeshBasicMaterial({ map: charCastTex(), transparent: true, opacity: 0.46, depthWrite: false, toneMapped: false }));
+    castSh.rotation.set(-Math.PI / 2, 0, -0.35); castSh.position.set(9, 0.24, 15); castSh.renderOrder = 1; castSh.material.userData.noPal = true;
+    const grp = new THREE.Group(); grp.add(castSh, sh, mount, bill);
     grp.position.set(c.x, 0, c.y);
-    grp.userData = { c, baseY: 0, plane: bill, mat, sprite: plane, h, w };
+    grp.userData = { c, baseY: 0, plane: bill, mount, sh, castSh, mat, sprite: plane, h, w };
     return grp;
   }
-  function faceCam(s) { // tilt the card (pivot at its feet) most of the way toward the camera
+  function faceCam(s, wobZ) { // v3.7: upright standee tilt toward camera (zero roll, no overhead sideways spin)
     const b = s.userData.plane; if (!b || !camera) return;
     const y = s.position.y + b.position.y;
-    b.lookAt(camera.position.x, y + (camera.position.y - y) * CHAR_TILT, camera.position.z);
+    const dx = camera.position.x - s.position.x;
+    const dy = Math.max(0, camera.position.y - y);
+    const dz = camera.position.z - s.position.z;
+    b.rotation.order = 'YXZ';
+    const horiz = Math.max(30, dz);
+    const pitch = Math.min(1.22, Math.atan2(dy * CHAR_TILT, horiz));
+    const yaw = dz > 160 ? Math.max(-0.18, Math.min(0.18, Math.atan2(dx, dz) * 0.45)) : 0;
+    b.rotation.set(-pitch, yaw, wobZ || 0);
   }
 
   function makeEyeGroup(r, glossy) {
@@ -5036,16 +5091,20 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
   function updateChars(G, grp, dt) {
     const chars = grp.userData.chars || [];
     const paused = G.paused, peek = window.__pin && window.__pin.peek, bopK = G.bopLift ? G.bopLift() : 0;
+    const anchor = (s, lift, px, pz) => {
+      const m = s.userData.mount, sh = s.userData.sh, cs = s.userData.castSh;
+      if (m) m.position.set(-(px || 0), -lift, -(pz || 0));
+      if (sh) { sh.position.set(-(px || 0), 0.28 - lift, -(pz || 0)); if (sh.material) sh.material.opacity = Math.max(0.45, 0.85 - lift * 0.018); }
+      if (cs) cs.position.set(9 - (px || 0), 0.24 - lift, 15 - (pz || 0));
+    };
     chars.forEach((s, i) => {
       const c = s.userData.c, hop = c && c.hop || 0, party = G.partyUntil > G.gameTime;
-      let y = s.userData.baseY + hop * 18 + (party ? Math.abs(Math.sin(G.clock * 8 + i)) * 6 : 0) + bopK * 9; // v2.4 Toy Bop (small, all four together)
-      // Peekaboo Pause: the toys lean / peek toward the pointer
-      if (paused && peek && peek.gaze) {
-        s.position.x = c.x + peek.gaze[0] * 6;
-        s.position.z = c.y + peek.gaze[1] * 4;
-        y += 4;
-      } else { s.position.x = c.x; s.position.z = c.y; }
-      s.position.y = y;
+      let lift = hop * 18 + (party ? Math.abs(Math.sin(G.clock * 8 + i)) * 6 : 0) + bopK * 9; // v2.4 Toy Bop (small, all four together)
+      let px = 0, pz = 0;
+      // Peekaboo Pause: the toys lean / peek toward the pointer while the bolted mount stays anchored on the deck
+      if (paused && peek && peek.gaze) { px = peek.gaze[0] * 5; pz = peek.gaze[1] * 3.5; lift += 2.5; }
+      s.position.set(c.x + px, s.userData.baseY + lift, c.y + pz);
+      anchor(s, lift, px, pz);
       faceCam(s);
       // stampede: highlight the current target
       if (G.event && G.event.kind === 'stampede' && G.event.i === i) {
@@ -5056,9 +5115,11 @@ window.BEAST_SOUNDS = {"opus":{"bank":"T2dnUwACAAAAAAAAAABJwqscAAAAAMqD1wgBE09wd
     // v3.0 new BEAST standee: Toy Bop / party bob like the four, plus a small wobble when a ball passes close by
     (grp.userData.standees || []).forEach(s => {
       const c = s.userData.c, party = G.partyUntil > G.gameTime, wob = c.wob || 0;
-      s.position.set(c.x, s.userData.baseY + (c.hop || 0) * 18 + (party ? Math.abs(Math.sin(G.clock * 8 + 4)) * 6 : 0) + bopK * 9, c.y);
-      s.rotation.z = Math.sin(G.clock * 28) * wob * 0.16;
-      faceCam(s);
+      const lift = (c.hop || 0) * 18 + (party ? Math.abs(Math.sin(G.clock * 8 + 4)) * 6 : 0) + bopK * 9;
+      s.position.set(c.x, s.userData.baseY + lift, c.y);
+      s.rotation.z = 0;
+      anchor(s, lift, 0, 0);
+      faceCam(s, Math.sin(G.clock * 28) * wob * 0.16);
     });
   }
 
