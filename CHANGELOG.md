@@ -1,5 +1,13 @@
 # Beast PinBall changelog
 
+## v3.7 — 2026-12-18 (the Beast toys stand on the table)
+
+### Release notes
+- **The Beast characters are grounded (Ogbe, pt53u).** Before, each toy was a flat cut-out floating a little above a small dark puck, and on phones the overhead camera tipped the cut-outs sideways (the camo BEAST on the apron was turned almost on its side). Now every toy and the camo BEAST stand upright in a low-profile standee mount: a dark flanged base with a chrome bevel ring, a slot cradle with a front lip that holds the feet, and two small hex bolts. A crisp dark contact shadow sits under each base, with a soft shadow cast toward the player.
+- **The mounts stay bolted down.** When the toys hop, bop or peek during a pause, only the figure moves; the mount and its shadow stay on the playfield.
+- **Old School.** The toys there already stood on printed pads; the light halo behind them is softer near the feet, and a dark contact shadow plus a thin light edge now mark where the shoes meet the pad.
+- **Unchanged:** the real AKCB toy sprites (not redrawn), the Vice City sunset look, full-screen phone layout, credits (game by Ogbe, art made by akidcalledbeast), the 19 s Void, sounds, High Scores and the leaderboard.
+
 ## v3.6 — 2026-12-16 (GTA 6 colours: a sunset over Vice Beach)
 
 ### Release notes
